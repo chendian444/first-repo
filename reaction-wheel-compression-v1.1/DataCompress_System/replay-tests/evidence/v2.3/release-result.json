@@ -1,0 +1,18 @@
+{
+  "runId": "f1ef31cb-e848-4718-9a42-90fce2af8b0c",
+  "fromCleanExtractedRelease": true,
+  "bothRoleScriptsReady": true,
+  "sourceFrames": 371,
+  "receiverFrames": 371,
+  "receiverColumns": 21,
+  "receiverCurves": 6,
+  "channels": 16,
+  "algorithm": "GZIP",
+  "level": 3,
+  "receiverFilename": "RX_20261130_205235_f1ef31.zip",
+  "dashboardTaskIdsMatch": true,
+  "browserErrors": [],
+  "offlineCSVRowsEach": 371,
+  "offlineAll21FieldsExact": true,
+  "restoredBy": "ordinal"
+}

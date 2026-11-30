@@ -387,6 +387,9 @@ public class TransferTaskService {
         TransferTaskEntity task=tasks.get(id);if(task!=null && task.realtimeState!=null)return task.realtimeState.snapshot();
         return sharedHistory.realtimeDetails(id);
     }
+    public void updateRealtimeTarget(String id,String target) {
+        TransferTaskEntity task=tasks.get(id);if(task!=null && task.realtimeState!=null)task.realtimeState.target=target;
+    }
     public void finishRealtimeSession(String id) {
         TransferTaskEntity p=require(id);if(p.realtimeState==null)return;
         synchronized(p.realtimeState){p.realtimeState.sourceClosed=true;finishRealtimeIfReady(p.realtimeState);}

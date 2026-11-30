@@ -121,7 +121,7 @@ function draw() {
 
   const rect = parent.getBoundingClientRect()
   const width = Math.max(320, Math.round(rect.width))
-  const height = Math.max(250, Math.round(rect.height || 300))
+  const height = Math.max(140, Math.round(rect.height || 300))
   const ratio = window.devicePixelRatio || 1
   target.width = Math.round(width * ratio)
   target.height = Math.round(height * ratio)
@@ -162,7 +162,7 @@ function draw() {
     maxY += padding
   }
 
-  const margin = { left: 82, right: 24, top: 30, bottom: 58 }
+  const margin = { left: 70, right: 20, top: 24, bottom: 44 }
   const chartWidth = width - margin.left - margin.right
   const chartHeight = height - margin.top - margin.bottom
   const x = (value: number) => margin.left + ((value - minX) / (maxX - minX)) * chartWidth
@@ -173,8 +173,9 @@ function draw() {
   context.strokeStyle = '#e3eaf6'
   context.fillStyle = '#71809f'
   context.lineWidth = 1
-  for (let index = 0; index < 6; index += 1) {
-    const value = minY + ((maxY - minY) * index) / 5
+  const verticalTicks = height < 240 ? 3 : 5
+  for (let index = 0; index <= verticalTicks; index += 1) {
+    const value = minY + ((maxY - minY) * index) / verticalTicks
     const position = y(value)
     context.beginPath()
     context.moveTo(margin.left, position)

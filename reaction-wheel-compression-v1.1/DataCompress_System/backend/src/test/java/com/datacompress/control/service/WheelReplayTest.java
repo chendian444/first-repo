@@ -39,6 +39,7 @@ class WheelReplayTest {
     @Test void actualUdpPacingLiveLevelChangeAndStop()throws Exception{
         var service=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1");service.open();
         try{
+            service.configure(new WheelReplayService.Config("DEFLATE",6,"JSONL","FIXED30",false,false,"127.0.0.1",19031,"REPLAY","0.0.0.0",8008));
             service.start();Thread.sleep(2200);var first=service.status();assertTrue((long)first.get("decodedFrames")>=30);assertTrue((long)first.get("packetsReceived")>=1);
             service.configure(new WheelReplayService.Config("GZIP",3,"JSONL","FIXED30",false,false,"127.0.0.1",19031,"REPLAY","0.0.0.0",8008));
             Thread.sleep(1100);var second=service.status();assertEquals("GZIP",((JsonNode)second.get("lastPacket")).get("algorithm").asText());assertEquals(3,((JsonNode)second.get("lastPacket")).get("level").asInt());
@@ -84,6 +85,23 @@ class WheelReplayTest {
         assertThrows(java.util.concurrent.ExecutionException.class,()->result.get(5,java.util.concurrent.TimeUnit.SECONDS));
         var task=transfers.get(id);assertEquals(com.datacompress.control.domain.TaskState.FAILED,task.state());assertFalse(task.integrityPassed());assertEquals(0,task.completedChunks());assertTrue(task.retryCount()>=3);
         assertThrows(IllegalArgumentException.class,()->transfers.retry(id));
+    }
+
+    @Test void defaultsUseIndependentReceiverAndTargetCanChangeWhileRunning()throws Exception{
+        var a=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"receiver","127.0.0.1");a.open();
+        var b=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"receiver","127.0.0.1");b.open();
+        var sender=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1");sender.open();
+        try{
+            assertTrue(((WheelReplayService.Config)sender.status().get("config")).externalEnabled());
+            int pa=(int)a.status().get("receivePort"),pb=(int)b.status().get("receivePort");
+            sender.configure(new WheelReplayService.Config("GZIP",3,"JSONL","FIXED30",false,true,"127.0.0.1",pa,"REPLAY","0.0.0.0",8008));
+            sender.start();Thread.sleep(1250);assertTrue((long)a.status().get("decodedFrames")>0);
+            sender.configure(new WheelReplayService.Config("GZIP",3,"JSONL","FIXED30",false,true,"127.0.0.1",pb,"REPLAY","0.0.0.0",8008));
+            Thread.sleep(1250);assertTrue((long)b.status().get("decodedFrames")>0);
+            String id=(String)sender.status().get("runId");assertEquals("127.0.0.1:"+pb,transfers.realtimeDetails(id).get("target"));
+            assertTrue((long)b.status().get("rawBytes")>0);assertTrue((long)b.status().get("udpBytes")>0);
+            sender.stop();Thread.sleep(1100);assertEquals((long)sender.status().get("decodedFrames"),(long)a.status().get("decodedFrames")+(long)b.status().get("decodedFrames"));
+        }finally{sender.close();a.close();b.close();}
     }
 
 }

@@ -13,7 +13,7 @@ const navItems = [
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'fixed-dashboard': ['transmission', 'strategy', 'effect'].includes(String(route.name)) }">
     <header class="topbar">
       <div class="brand">
         <span class="brand-cube"><i></i><i></i><i></i></span>

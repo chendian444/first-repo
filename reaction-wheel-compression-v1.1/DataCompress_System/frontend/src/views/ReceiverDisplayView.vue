@@ -3,9 +3,12 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import DonutChart from '@/components/DonutChart.vue'
 import PanelTitle from '@/components/PanelTitle.vue'
 import ReceiverShell from '@/layouts/ReceiverShell.vue'
+import WheelReceiveMonitor from '@/components/WheelReceiveMonitor.vue'
+import { useWheelReplay } from '@/composables/useWheelReplay'
 import { dashboardApi } from '@/api/dashboard'
 import type { DelayItem, EffectDashboard, ReceiverStatus, TransferTaskItem, TransmissionDashboard } from '@/types/dashboard'
 
+const { state: wheelState, error: wheelError } = useWheelReplay(true)
 const transmission = ref<TransmissionDashboard | null>(null)
 const effect = ref<EffectDashboard | null>(null)
 const tasks = ref<TransferTaskItem[]>([])
@@ -63,6 +66,14 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => { if (timer) window.clearInterval(timer) })
 
+const showWheel = computed(() => {
+  if (transmission.value?.realtime) return true
+  if (!wheelState.value?.packetsReceived) return false
+  const files = tasks.value.filter(t => t.packageKind !== 'STREAM')
+  const latestFile = Math.max(0, ...files.map(t => Number((t as any).completedAtMillis || (t as any).startedAtMillis || (t as any).queuedAtMillis || 0)))
+  const lastPacket = wheelState.value.packetHistory[wheelState.value.packetHistory.length - 1]?.receivedUnixMs || 0
+  return lastPacket >= latestFile
+})
 const hasEvaluation = computed(() => Boolean(effect.value?.hasEvaluation))
 const beforeDelay = computed(() => hasEvaluation.value && effect.value?.beforeDelay?.length ? effect.value.beforeDelay : fallbackBeforeDelay)
 const afterDelay = computed(() => hasEvaluation.value && effect.value?.afterDelay?.length ? effect.value.afterDelay : fallbackAfterDelay)
@@ -140,8 +151,10 @@ function stageMark(status: string) {
 
 <template>
   <ReceiverShell :status="topServiceText">
-      <div v-if="message" class="toast-message error">{{ message }}</div>
-      <section class="receiver-display-page" :class="{ loading: !loaded }">
+      <div v-if="showWheel && wheelError" class="toast-message error">{{ wheelError }}</div>
+      <WheelReceiveMonitor v-if="showWheel" :state="wheelState" />
+      <div v-if="message && !showWheel" class="toast-message error">{{ message }}</div>
+      <section v-if="!showWheel" class="receiver-display-page" :class="{ loading: !loaded }">
         <section class="panel receiver-time-panel">
           <PanelTitle title="压缩前后时间对比" icon="▣" />
           <div class="receiver-time-compare">
@@ -239,7 +252,7 @@ function stageMark(status: string) {
                   </td>
                   <td>
                     <a
-                      v-if="task.packageKind !== 'FOLDER'"
+                      v-if="task.packageKind !== 'FOLDER' && task.packageKind !== 'STREAM'"
                       :href="`/api/receiver/tasks/${encodeURIComponent(task.id)}/content/file`"
                       target="_blank"
                       rel="noopener"
@@ -247,7 +260,8 @@ function stageMark(status: string) {
                     <button v-else class="queue-action-disabled" type="button" disabled aria-disabled="true">打开文件</button>
                   </td>
                   <td>
-                    <a
+                    <RouterLink v-if="task.packageKind === 'STREAM'" to="/wheel-receiver">查看遥测</RouterLink>
+                    <a v-else
                       :href="`/api/receiver/tasks/${encodeURIComponent(task.id)}/browse`"
                       target="_blank"
                       rel="noopener"

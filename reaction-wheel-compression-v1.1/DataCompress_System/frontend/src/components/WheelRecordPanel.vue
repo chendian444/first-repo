@@ -1,22 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import PanelTitle from '@/components/PanelTitle.vue'
 import type { WheelRecording } from '@/utils/wheel-telemetry'
 const props = defineProps<{ recording?: WheelRecording; title: string; role: 'sender' | 'receiver' }>()
-interface PastRecording { runId: string; name?: string; csvBytes: number; download: string }
-const past = ref<PastRecording[]>([]), page = ref(0)
 const lines = computed(() => (props.recording?.events || []).slice(-10))
-const history = computed(() => past.value.slice(page.value * 5, page.value * 5 + 5))
-let timer: ReturnType<typeof setTimeout> | undefined, closed = false
-async function load() {
-  try {
-    const response = await fetch(`/api/wheel/replay/recordings/${props.role}`, { signal: AbortSignal.timeout(5000) })
-    if (response.ok && !closed) past.value = await response.json()
-  } catch { /* Keep the previous list during a temporary disconnect. */ }
-  finally { if (!closed) timer = setTimeout(load, 5000) }
-}
 function clock(time: string) { return new Date(time).toLocaleTimeString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' }) }
-onMounted(load); onBeforeUnmount(() => { closed = true; if (timer) clearTimeout(timer) })
 </script>
 <template>
   <section class="panel record-panel">
@@ -32,10 +20,6 @@ onMounted(load); onBeforeUnmount(() => { closed = true; if (timer) clearTimeout(
       </div>
       <div v-if="!lines.length" class="log-empty">等待记录</div>
     </div>
-    <div class="record-history">
-      <div class="record-history-title"><h3>历史离线结果</h3><div v-if="past.length > 5"><button type="button" :disabled="page === 0" @click="page--">上一页</button><button type="button" :disabled="(page + 1) * 5 >= past.length" @click="page++">下一页</button></div></div>
-      <a v-for="item in history" :key="item.runId" :href="item.download" class="record-history-item"><span>{{ item.name || `${role === 'sender' ? 'TX' : 'RX'}_${item.runId.slice(0, 6)}` }}.zip</span><b>下载</b></a>
-      <div v-if="!past.length" class="history-empty">暂无记录</div>
-    </div>
+
   </section>
 </template>

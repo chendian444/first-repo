@@ -27,7 +27,7 @@ public class WheelReplayService {
     private DatagramSocket ingress,receiver,liveSocket;private volatile boolean closing;
     private String liveSource="";private long liveBoot,lastLiveSeq=-1,lastLiveUp;
     private final Map<String,List<WheelCapture.Row>> captures=new HashMap<>();
-    private Config desired=new Config("DEFLATE",6,"JSONL","FIXED30",false,false,"127.0.0.1",19031,"REPLAY","0.0.0.0",8008);
+    private Config desired=new Config("DEFLATE",6,"JSONL","FIXED30",false,true,"127.0.0.1",19031,"REPLAY","0.0.0.0",8008);
     private volatile String run="";private String phase="IDLE",error="";
     private final List<JsonNode> pending=new ArrayList<>();private final Deque<JsonNode> history=new ArrayDeque<>(),packetHistory=new ArrayDeque<>();
     private final Set<Long> inputIds=new LinkedHashSet<>(),packetIds=new LinkedHashSet<>();
@@ -60,7 +60,7 @@ public class WheelReplayService {
         if(c.udpHost()==null || !c.udpHost().matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}") || Arrays.stream(c.udpHost().split("\\.")).anyMatch(s->Integer.parseInt(s)>255) || c.udpPort()<1024 || c.udpPort()>65535)throw new IllegalArgumentException("需要有效IPv4和1024~65535端口");
         if(c.externalEnabled() && c.udpPort()==ingress.getLocalPort() && c.udpHost().equals("127.0.0.1"))throw new IllegalArgumentException("外发目标不能是源输入端口");
         if(c.externalEnabled() && c.sourceMode().equals("LIVE_UDP") && c.udpPort()==c.listenPort() && (c.udpHost().equals("127.0.0.1") || c.udpHost().equals(c.listenHost())))throw new IllegalArgumentException("外发目标不能回送到实物输入端口");
-        if(active() && (!c.sourceMode().equals(desired.sourceMode()) || !c.listenHost().equals(desired.listenHost()) || c.listenPort()!=desired.listenPort() || !c.capture().equals(desired.capture()) || !c.timing().equals(desired.timing()) || c.loop()!=desired.loop() || c.externalEnabled()!=desired.externalEnabled() || !c.udpHost().equals(desired.udpHost()) || c.udpPort()!=desired.udpPort()))throw new IllegalArgumentException("运行中仅可修改算法和等级；其他配置请先停止");
+        if(active() && (!c.sourceMode().equals(desired.sourceMode()) || !c.listenHost().equals(desired.listenHost()) || c.listenPort()!=desired.listenPort() || !c.capture().equals(desired.capture()) || !c.timing().equals(desired.timing()) || c.loop()!=desired.loop()))throw new IllegalArgumentException("运行中可修改算法、等级和接收目标；数据源配置请先停止");
         desired=c;return desired;
     }
     public synchronized Map<String,Object> start() throws Exception {
@@ -188,6 +188,7 @@ public class WheelReplayService {
     private RealtimeTransport.Receipt deliverWindow(String id,long seq,long start,long end,Config c,List<JsonNode> frames,byte[] raw,byte[] compressed,String algorithm,int level)throws Exception{
         var encoded=codec.wrap(id,seq,start,end,algorithm,level,frames.size(),raw,compressed,0);
         com.fasterxml.jackson.databind.node.ObjectNode p=(com.fasterxml.jackson.databind.node.ObjectNode)mapper.readTree(encoded.wire());
+        p.put("destinationHost",c.externalEnabled()?c.udpHost():"127.0.0.1").put("destinationPort",c.externalEnabled()?c.udpPort():receiver.getLocalPort());
         p.put("taskId",id).put("windowTaskId",id+"-w"+seq).put("strategyMode",c.strategyMode()).put("sha256",sha256(raw));
         synchronized(this){p.put("endOfStream",sourceFinished && pending.isEmpty() && seq==packetSeq-1);}
         byte[] wire=mapper.writeValueAsBytes(p);if(wire.length>WheelReplayCodec.MAX_WIRE)throw new IllegalArgumentException("UDP消息超过60000字节");
@@ -198,7 +199,8 @@ public class WheelReplayService {
             byte[] bytes=new byte[4096];DatagramPacket ack=new DatagramPacket(bytes,bytes.length);tx.receive(ack);JsonNode receipt=mapper.readTree(Arrays.copyOf(bytes,ack.getLength()));
             if(!"cubli.receipt".equals(receipt.path("type").asText()) || !id.equals(receipt.path("runId").asText()) || receipt.path("packetSeq").asLong(-1)!=seq || !sha256(raw).equals(receipt.path("sha256").asText()))throw new IllegalStateException("接收端摘要确认不匹配");
             double elapsed=(System.nanoTime()-t0)/1e6,dms=receipt.path("decompressionMillis").asDouble();
-            recordings.event("sender",id,"ACK","窗口 "+seq+" 收到接收端SHA-256确认");
+            recordings.event("sender",id,"ACK","窗口 "+seq+" 收到 "+target.getHostAddress()+":"+port+" SHA-256确认");
+            transfers.updateRealtimeTarget(id,target.getHostAddress()+":"+port);
             double interval;
             synchronized(this){interval=lastIntervalMs>0?lastIntervalMs:1000;}
             if(c.externalEnabled())acceptPacket(codec.decode(wire),wire,true);
@@ -221,13 +223,14 @@ public class WheelReplayService {
     private synchronized void acceptPacket(WheelReplayCodec.Decoded decoded,byte[] wire,boolean remoteConfirmed){
         JsonNode envelope=decoded.envelope();String id=envelope.path("runId").asText();
         if(runtimeRole.equals("receiver") && !id.equals(run)){
-            run=id;phase="RECEIVING";history.clear();packetHistory.clear();packetIds.clear();latest=null;lastPacket=null;lastPacketOrdinal=-1;packetsReceived=decodedFrames=0;lastRxNanos=0;lastIntervalMs=0;recordings.begin("receiver",run);
+            run=id;phase="RECEIVING";history.clear();packetHistory.clear();packetIds.clear();latest=null;lastPacket=null;lastPacketOrdinal=-1;packetsReceived=decodedFrames=rawBytes=compressedBytes=udpBytes=0;errors=0;error="";lastRxNanos=0;lastIntervalMs=0;recordings.begin("receiver",run);
         }
         if(!id.equals(run))return;
         if(runtimeRole.equals("receiver") && phase.equals("STALE"))phase="RECEIVING";
         long seq=envelope.path("packetSeq").asLong();if(packetIds.contains(seq))return;
         if(!remoteConfirmed)recordings.packet("receiver",id,wire,decoded.frames());
         packetIds.add(seq);if(packetIds.size()>2048)packetIds.remove(packetIds.iterator().next());
+        if(runtimeRole.equals("receiver")){rawBytes+=envelope.path("rawBytes").asLong();compressedBytes+=envelope.path("compressedBytes").asLong();udpBytes+=wire.length;}
         packetsReceived++;decodedFrames+=decoded.frames().size();long now=System.nanoTime();if(lastRxNanos!=0)lastIntervalMs=(now-lastRxNanos)/1e6;lastRxNanos=now;
         ObjectNode summary=((ObjectNode)envelope).deepCopy();summary.remove("payload");summary.put("receivedUnixMs",System.currentTimeMillis()).put("udpBytes",wire.length);packetHistory.add(summary);if(packetHistory.size()>30)packetHistory.removeFirst();
         for(JsonNode f:decoded.frames()){

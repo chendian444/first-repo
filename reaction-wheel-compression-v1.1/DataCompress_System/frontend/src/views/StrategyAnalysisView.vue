@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useTablePages } from '@/composables/useTablePages'
 import { useRouter } from 'vue-router'
 import LineChart from '@/components/LineChart.vue'
 import NetworkPredictionChart from '@/components/NetworkPredictionChart.vue'
@@ -10,6 +11,7 @@ import type { StrategyDashboard, TransferTaskItem } from '@/types/dashboard'
 const router = useRouter()
 const data = ref<StrategyDashboard | null>(null)
 const tasks = ref<TransferTaskItem[]>([])
+const { container: queueContainer, page, pageCount, shown: shownTasks } = useTablePages(tasks)
 const message = ref('')
 let timer: number | undefined
 
@@ -92,12 +94,12 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer) })
 
       <section class="panel task-queue-panel">
         <PanelTitle title="传输任务队列" icon="◷" tone="blue" />
-        <div class="strategy-task-table-wrap">
+        <div ref="queueContainer" class="strategy-task-table-wrap">
           <table class="strategy-task-table">
             <thead>
               <tr>
                 <th>任务</th>
-                <th>调度优先级</th>
+                <th>优先级</th>
                 <th>策略</th>
                 <th>进度</th>
                 <th>打开文件</th>
@@ -105,7 +107,7 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer) })
               </tr>
             </thead>
             <tbody>
-              <tr v-for="task in tasks" :key="task.id">
+              <tr v-for="task in shownTasks" :key="task.id">
                 <td><button class="task-name-button" type="button" @click="openTask(task.id)">{{ task.fileName }}</button></td>
                 <td>{{ priorityText(task) }}</td>
                 <td><b class="algorithm-code">{{ algorithmText(task) }}</b></td>
@@ -125,6 +127,7 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer) })
             </tbody>
           </table>
         </div>
+        <div class="table-pagination"><button :disabled="page === 0" @click="page--">上一页</button><span>{{ page + 1 }} / {{ pageCount }}</span><button :disabled="page + 1 >= pageCount" @click="page++">下一页</button></div>
       </section>
     </div>
   </section>

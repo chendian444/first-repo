@@ -1,0 +1,86 @@
+{
+  "runId": "5b51d99f-daec-4031-91dd-6b759eff3a17",
+  "historyBefore": {
+    "height": 2999,
+    "historyHeight": 297,
+    "count": 23
+  },
+  "historyAfter": {
+    "height": 2999,
+    "historyHeight": 297,
+    "count": 31
+  },
+  "editableReceiverIPv4": true,
+  "livePortChangeVerified": true,
+  "receiverPagesSameActualUDP": true,
+  "decodedFrames": 346,
+  "groupedCharts": 6,
+  "channels": 16,
+  "fixedDashboards": [
+    {
+      "route": "transmission",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "route": "strategy",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "route": "effect",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "route": "transmission",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "route": "strategy",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "route": "effect",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "route": "transmission",
+      "width": 2048,
+      "height": 1080
+    },
+    {
+      "route": "strategy",
+      "width": 2048,
+      "height": 1080
+    },
+    {
+      "route": "effect",
+      "width": 2048,
+      "height": 1080
+    },
+    {
+      "route": "transmission",
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "route": "strategy",
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "route": "effect",
+      "width": 1366,
+      "height": 768
+    }
+  ],
+  "normalFileFormFits": true,
+  "browserErrors": [],
+  "offlineCSVRowsEach": 346,
+  "offlineAll21FieldsExact": true,
+  "restoredBy": "ordinal"
+}

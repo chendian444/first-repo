@@ -7,7 +7,7 @@ final class RealtimeTaskState {
     final TransferTaskEntity parent;
     final MessageDigest originalDigest,restoredDigest;
     volatile boolean sourceClosed,failed;
-    String target="",sourceMode="";
+    volatile String target="",sourceMode="";
     volatile long submitted,verified,samples,wireBytes,processedBytes,profileBytes;
     volatile double queueMillis;
     volatile long strategyStarted;

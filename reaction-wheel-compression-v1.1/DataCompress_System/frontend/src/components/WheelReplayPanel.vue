@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import PanelTitle from '@/components/PanelTitle.vue'
+import WheelHistoryPanel from '@/components/WheelHistoryPanel.vue'
 import WheelRecordPanel from '@/components/WheelRecordPanel.vue'
 import WheelTelemetryTable from '@/components/WheelTelemetryTable.vue'
 import WheelSignalGrid from '@/components/WheelSignalGrid.vue'
@@ -29,13 +30,12 @@ const packet = computed(() => state.value?.lastPacket)
           <label>策略模式<select v-model="settings.strategyMode" aria-label="策略模式"><option value="MANUAL">手动控制</option><option value="AUTO">自动控制</option></select></label>
           <label>压缩算法<select v-model="settings.algorithm" :disabled="settings.strategyMode === 'AUTO'" @change="chooseAlgorithm" aria-label="压缩算法"><option v-for="item in algorithms" :key="item.name" :value="item.name">{{ item.name }}</option></select></label>
           <label>压缩等级<select v-model.number="settings.level" :disabled="settings.strategyMode === 'AUTO' || !algorithm?.supportsLevel" aria-label="压缩等级"><option v-for="level in levels" :key="level" :value="level">{{ level }}</option></select></label>
-          <label>接收端 IPv4<input v-model="settings.udpHost" :disabled="active || !settings.externalEnabled" aria-label="目标IPv4" /></label>
-          <label>接收端 UDP<input v-model.number="settings.udpPort" type="number" min="1024" max="65535" :disabled="active || !settings.externalEnabled" aria-label="UDP端口" /></label>
+          <label>接收端 IPv4<input v-model="settings.udpHost" aria-label="目标IPv4" /></label>
+          <label>接收端 UDP<input v-model.number="settings.udpPort" type="number" min="1024" max="65535" aria-label="UDP端口" /></label>
         </div>
         <div class="wheel-config-actions">
-          <label class="inline-check"><input v-model="settings.externalEnabled" type="checkbox" :disabled="active" />独立接收端</label>
           <label v-if="settings.sourceMode === 'REPLAY'" class="inline-check"><input v-model="settings.loop" type="checkbox" :disabled="active" />循环回放</label>
-          <div class="action-spacer"></div><button class="ui-button primary" type="submit" :disabled="active || busy">开始传输</button><button class="ui-button" type="button" :disabled="!active || busy" @click="act('config')">应用配置</button><button class="ui-button danger" type="button" :disabled="!active || busy" @click="act('stop')">停止传输</button>
+          <div class="action-spacer"></div><button class="ui-button primary" type="submit" :disabled="active || busy">开始传输</button><button class="ui-button" type="button" :disabled="busy" @click="act('config')">应用配置</button><button class="ui-button danger" type="button" :disabled="!active || busy" @click="act('stop')">停止传输</button>
         </div>
       </form>
     </section>
@@ -47,14 +47,13 @@ const packet = computed(() => state.value?.lastPacket)
       <article><span>压缩率</span><b>{{ compressionRatio(packet) }}</b></article>
       <article><span>恢复样本</span><b>{{ state?.decodedFrames ?? 0 }}</b></article>
     </div>
-    <div class="telemetry-workspace">
-      <WheelTelemetryTable :frame="state?.latest" :packet-sequence="packet?.packetSeq" />
-      <div class="telemetry-side-stack">
-        <section class="panel wheel-session-panel"><PanelTitle title="传输状态" /><dl><div><dt>当前任务</dt><dd>{{ state?.senderRecording?.name || '—' }}</dd></div><div><dt>接收目标</dt><dd>{{ settings.externalEnabled ? `${settings.udpHost}:${settings.udpPort}` : `127.0.0.1:${state?.receivePort ?? 19021}` }}</dd></div><div><dt>处理中窗口</dt><dd>{{ state?.inflightWindows ?? 0 }}</dd></div><div><dt>最近压缩</dt><dd>{{ (state?.compressMs ?? 0).toFixed(2) }} ms</dd></div></dl><nav><RouterLink to="/transmission">传输监控</RouterLink><RouterLink to="/strategy">策略分析</RouterLink><RouterLink to="/effect">效果展示</RouterLink></nav></section>
-        <WheelRecordPanel title="发送端离线输出与实时打印" role="sender" :recording="state?.senderRecording" />
-        <WheelRecordPanel v-if="!settings.externalEnabled" title="接收端离线输出与实时打印" role="receiver" :recording="state?.receiverRecording" />
-      </div>
-    </div>
+    <section class="panel wheel-session-panel wheel-session-inline"><dl><div><dt>当前任务</dt><dd>{{ state?.senderRecording?.name || '—' }}</dd></div><div><dt>接收目标</dt><dd>{{ state?.lastPacket?.destinationHost ? `${state.lastPacket.destinationHost}:${state.lastPacket.destinationPort}` : `${settings.udpHost}:${settings.udpPort}` }}</dd></div><div><dt>处理中窗口</dt><dd>{{ state?.inflightWindows ?? 0 }}</dd></div><div><dt>最近压缩</dt><dd>{{ (state?.compressMs ?? 0).toFixed(2) }} ms</dd></div></dl></section>
+    <WheelTelemetryTable :frame="state?.latest" :packet-sequence="packet?.packetSeq" />
     <WheelSignalGrid :frames="state?.history ?? []" />
+    <div class="wheel-record-grid">
+      <WheelRecordPanel title="发送端离线输出与实时打印" role="sender" :recording="state?.senderRecording" />
+      <WheelRecordPanel v-if="state?.config.externalEnabled === false" title="本机回环接收记录" role="receiver" :recording="state?.receiverRecording" />
+    </div>
+    <WheelHistoryPanel :roles="state?.config.externalEnabled === false ? ['sender', 'receiver'] : ['sender']" />
   </section>
 </template>

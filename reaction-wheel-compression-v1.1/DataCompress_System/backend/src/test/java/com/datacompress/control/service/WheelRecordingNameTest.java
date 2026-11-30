@@ -19,4 +19,10 @@ class WheelRecordingNameTest {
         assertTrue(restarted.list("sender").stream().anyMatch(m->label.equals(m.get("name"))));
         assertThrows(IllegalArgumentException.class,()->restarted.name("sender","../../escape"));restarted.close();
     }
+    @Test void historyKeepsEveryRecordBeyondThirtyEntries() throws Exception {
+        var service=new WheelRecordingService(new ObjectMapper(),root.toString());
+        try {for(int i=0;i<35;i++)service.begin("sender",UUID.randomUUID().toString());assertEquals(35,service.list("sender").size());}
+        finally{service.close();}
+    }
+
 }

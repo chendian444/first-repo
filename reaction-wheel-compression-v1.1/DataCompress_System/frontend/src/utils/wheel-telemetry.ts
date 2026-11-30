@@ -10,7 +10,7 @@ export interface WheelFrame {
 export interface WheelPacket {
   packetSeq: number; algorithm: string; level: number; sampleCount: number
   rawBytes: number; compressedBytes: number; windowStartUnixMs: number; windowEndUnixMs: number
-  crc32: string; udpBytes?: number; receivedUnixMs?: number
+  destinationHost?: string; destinationPort?: number; crc32: string; udpBytes?: number; receivedUnixMs?: number
 }
 export interface RecordingEvent { time: string; type: string; message: string }
 export interface WheelRecording {

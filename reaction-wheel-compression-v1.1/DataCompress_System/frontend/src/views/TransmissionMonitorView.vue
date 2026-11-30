@@ -532,12 +532,13 @@ onBeforeUnmount(() => {
       <section class="panel receiver-panel">
         <PanelTitle title="接收端状态" :right-text="receiverStatusText" :tone="receiverTone" />
         <div class="receiver-section receiver-overview">
-          <div class="receiver-connect-form">
+          <div v-if="!data.realtime" class="receiver-connect-form">
             <input v-model="receiverAddress" type="text" :disabled="connectingReceiver || disconnectingReceiver" placeholder="请输入接收端IP地址" @keyup.enter="connectReceiver" />
             <button type="button" :disabled="connectingReceiver || disconnectingReceiver" @click="receiverConnected ? disconnectReceiver() : connectReceiver()">
               {{ connectingReceiver ? '连接中...' : disconnectingReceiver ? '断开中...' : receiverConnected ? '断开连接' : '建立连接' }}
             </button>
           </div>
+          <RouterLink v-if="data.realtime" class="receiver-udp-config" to="/wheel">配置 UDP 目标</RouterLink>
           <div class="receiver-status-item"><span>远端接收机</span><b :class="{ complete: data.receiver.remoteConnected }">{{ data.receiver.remoteAddress || '未连接' }}</b></div>
           <div class="receiver-status-item"><span>通信状态</span><b :class="{ complete: data.receiver.remoteConnected }">{{ data.receiver.remoteConnected ? '已连接' : data.receiver.remoteMessage || '待连接' }}</b></div>
         </div>

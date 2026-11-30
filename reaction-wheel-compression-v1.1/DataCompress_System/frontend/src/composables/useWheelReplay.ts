@@ -11,8 +11,9 @@ export async function wheelApi<T>(path: string, method = 'GET', body?: unknown):
   return data
 }
 export function useWheelReplay(receiverOnly = false) {
-  const settings = ref<WheelConfig>({ algorithm: 'DEFLATE', level: 6, capture: 'JSONL', timing: 'FIXED30', loop: false, externalEnabled: false, udpHost: '127.0.0.1', udpPort: 19031, sourceMode: 'REPLAY', listenHost: '0.0.0.0', listenPort: 8008, strategyMode: 'MANUAL' })
-  const state = ref<WheelState | null>(null), algorithms = ref<Algorithm[]>([]), error = ref(''), busy = ref(false)
+  const settings = ref<WheelConfig>({ algorithm: 'DEFLATE', level: 6, capture: 'JSONL', timing: 'FIXED30', loop: false, externalEnabled: true, udpHost: '127.0.0.1', udpPort: 19031, sourceMode: 'REPLAY', listenHost: '0.0.0.0', listenPort: 8008, strategyMode: 'MANUAL' })
+  const state = ref<WheelState | null>(null), algorithms = ref<Algorithm[]>([]), connectionError = ref(''), actionError = ref(''), busy = ref(false)
+  const error = computed(() => actionError.value || connectionError.value)
   let timer: ReturnType<typeof setTimeout> | undefined, closed = false, initialized = false
   const active = computed(() => ['RUNNING', 'DRAINING', 'STOPPING'].includes(state.value?.phase || ''))
   const algorithm = computed(() => algorithms.value.find(a => a.name === settings.value.algorithm))
@@ -22,24 +23,24 @@ export function useWheelReplay(receiverOnly = false) {
       const next = await wheelApi<WheelState>('status')
       if (closed) return
       state.value = next
-      if (!initialized) { settings.value = { ...next.config }; initialized = true }
-      error.value = ''
-    } catch (e) { if (!closed) error.value = String(e) }
+      if (!initialized) { settings.value = { ...next.config, externalEnabled: receiverOnly ? next.config.externalEnabled : true }; initialized = true }
+      connectionError.value = ''
+    } catch (e) { if (!closed) connectionError.value = String(e) }
     finally { if (!closed) timer = setTimeout(refresh, 500) }
   }
   async function act(action: 'start' | 'stop' | 'config') {
-    busy.value = true; error.value = ''
+    busy.value = true; actionError.value = ''
     try {
-      if (action !== 'stop') await wheelApi('config', 'PUT', settings.value)
+      if (action !== 'stop') { settings.value.externalEnabled = true; await wheelApi('config', 'PUT', settings.value) }
       if (action !== 'config') state.value = await wheelApi<WheelState>(action, 'POST')
-    } catch (e) { error.value = String(e) }
+    } catch (e) { actionError.value = String(e) }
     finally { busy.value = false }
   }
   function chooseAlgorithm() { settings.value.level = algorithm.value?.defaultLevel ?? 0 }
   onMounted(async () => {
     if (!receiverOnly) {
       try { algorithms.value = (await wheelApi<{ algorithms: Algorithm[] }>('options')).algorithms }
-      catch (e) { error.value = String(e) }
+      catch (e) { connectionError.value = String(e) }
     }
     if (!closed) refresh()
   })
