@@ -74,7 +74,7 @@ public class DynamicStrategyService {
                                          long chunkBytes) {
         long compressed = profile.compressedBytes(chunkBytes);
         double compression = profile.compressionMillis(chunkBytes);
-        double transfer = compressed / 1024.0 / safeRateKbps * 1000.0;
+        double transfer = compressed * 8.0 / 1024.0 / safeRateKbps * 1000.0;
         double decompression = profile.decompressionMillis(chunkBytes);
         double retryCost = transfer * network.packetLossPercent() / 100.0;
         double queuePenalty = priority.priority() == DataPriority.CRITICAL ? 0

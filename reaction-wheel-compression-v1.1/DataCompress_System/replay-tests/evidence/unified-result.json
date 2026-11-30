@@ -1,0 +1,155 @@
+{
+  "taskId": "c7a0d33d-2997-4329-92ec-1fbfbb2433cb",
+  "sourceFrames": 4546,
+  "receiverFrames": 4546,
+  "receiverProcessIndependent": true,
+  "all21FieldsExact": true,
+  "allThreeDashboardTaskIdsMatch": true,
+  "dashboardChecks": 21,
+  "sharedPriorityQueueAndOriginalTransferWorker": true,
+  "recognition": "NUMERIC_TIME_SERIES",
+  "priority": "CRITICAL",
+  "verifiedWindows": 152,
+  "actualProfiles": [
+    [
+      "BZIP2",
+      3
+    ],
+    [
+      "DEFLATE",
+      9
+    ],
+    [
+      "GZIP",
+      1
+    ],
+    [
+      "LZMA",
+      1
+    ],
+    [
+      "LZMA",
+      4
+    ],
+    [
+      "NONE",
+      0
+    ]
+  ],
+  "modes": [
+    "AUTO",
+    "MANUAL"
+  ],
+  "offlineCSVRowsEach": 4546,
+  "offlineCompressedFramesVerified": 4546,
+  "offlineFiles": {
+    "sender": {
+      "compressed-udp.jsonl": 547252,
+      "received-frames.jsonl": 0,
+      "recording-log.jsonl": 79073,
+      "source-frames.jsonl": 2111941,
+      "telemetry.csv": 667559
+    },
+    "receiver": {
+      "compressed-udp.jsonl": 547252,
+      "received-frames.jsonl": 2111941,
+      "recording-log.jsonl": 62791,
+      "source-frames.jsonl": 0,
+      "telemetry.csv": 667559
+    }
+  },
+  "senderErrors": 0,
+  "receiverErrors": 0,
+  "receipt": "UDP SHA256 ACK from independent receiver JVM",
+  "elapsedSeconds": 152.68720110400318,
+  "taskTotals": {
+    "originalBytes": 2125469,
+    "compressedBytes": 346398,
+    "totalCompressionMillis": 465.4337019999999,
+    "totalTransferMillis": 602.131644,
+    "totalDecompressionMillis": 397.91540600000013,
+    "retryCount": 0,
+    "integrityPassed": true
+  },
+  "details": {
+    "taskId": "c7a0d33d-2997-4329-92ec-1fbfbb2433cb",
+    "submittedWindows": 152,
+    "verifiedWindows": 152,
+    "samples": 4546,
+    "wireBytes": 547100,
+    "processedBytes": 2125469,
+    "queueMillis": 13.0,
+    "profiles": [
+      {
+        "algorithm": "NONE",
+        "level": 0,
+        "available": true,
+        "compressedRatio": 1.0,
+        "compressionNanosPerByte": 0.35729442970822284,
+        "decompressionNanosPerByte": 0.1753315649867374,
+        "error": null
+      },
+      {
+        "algorithm": "DEFLATE",
+        "level": 1,
+        "available": true,
+        "compressedRatio": 0.1724137931034483,
+        "compressionNanosPerByte": 16.32546419098143,
+        "decompressionNanosPerByte": 5.937267904509284,
+        "error": null
+      },
+      {
+        "algorithm": "DEFLATE",
+        "level": 6,
+        "available": true,
+        "compressedRatio": 0.14986737400530503,
+        "compressionNanosPerByte": 10.320557029177719,
+        "decompressionNanosPerByte": 3.0124668435013264,
+        "error": null
+      },
+      {
+        "algorithm": "GZIP",
+        "level": 1,
+        "available": true,
+        "compressedRatio": 0.1740053050397878,
+        "compressionNanosPerByte": 7.68262599469496,
+        "decompressionNanosPerByte": 21.45928381962865,
+        "error": null
+      },
+      {
+        "algorithm": "GZIP",
+        "level": 6,
+        "available": true,
+        "compressedRatio": 0.15145888594164456,
+        "compressionNanosPerByte": 23.055835543766577,
+        "decompressionNanosPerByte": 5.237400530503979,
+        "error": null
+      },
+      {
+        "algorithm": "BZIP2",
+        "level": 3,
+        "available": true,
+        "compressedRatio": 0.14893899204244032,
+        "compressionNanosPerByte": 1054.703448275862,
+        "decompressionNanosPerByte": 26.732493368700265,
+        "error": null
+      },
+      {
+        "algorithm": "LZMA",
+        "level": 1,
+        "available": true,
+        "compressedRatio": 0.140053050397878,
+        "compressionNanosPerByte": 113.96949602122015,
+        "decompressionNanosPerByte": 34.42440318302387,
+        "error": null
+      }
+    ],
+    "profileBytes": 7540,
+    "sourceClosed": true,
+    "failed": false,
+    "mode": "AUTO",
+    "target": "127.0.0.1:19031",
+    "sourceMode": "REPLAY",
+    "timingBasis": "UDP_RECEIPT_MEASURED"
+  }
+}

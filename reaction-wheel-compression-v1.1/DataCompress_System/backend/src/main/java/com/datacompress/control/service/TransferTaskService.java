@@ -168,6 +168,7 @@ public class TransferTaskService {
 
     public TransferTaskView retry(String id) {
         TransferTaskEntity old = require(id);
+        requireFileTask(old);
         if (old.state != TaskState.FAILED && old.state != TaskState.CANCELLED) return old.view();
         old.state = TaskState.RETRYING;
         old.message = "任务重新进入优先级队列";
@@ -191,6 +192,7 @@ public class TransferTaskService {
 
     public TransferTaskView pause(String id) {
         TransferTaskEntity task = require(id);
+        requireFileTask(task);
         if (isTerminal(task.state)) {
             return task.view();
         }
@@ -203,6 +205,7 @@ public class TransferTaskService {
 
     public TransferTaskView resume(String id) {
         TransferTaskEntity task = require(id);
+        requireFileTask(task);
         if (task.state != TaskState.PAUSED) {
             return task.view();
         }
@@ -220,6 +223,7 @@ public class TransferTaskService {
 
     public TransferTaskView cancel(String id) {
         TransferTaskEntity task = require(id);
+        requireFileTask(task);
         if (isTerminal(task.state)) {
             return task.view();
         }
@@ -233,6 +237,9 @@ public class TransferTaskService {
     }
 
     public int queueSize() { return queue.size(); }
+    private void requireFileTask(TransferTaskEntity task) {
+        if (task.realtimeState != null) throw new IllegalArgumentException("实时遥测请在动量轮页面停止并重新开始；已保存的离线记录保留");
+    }
     public long queuedBytes() {
         return queue.stream().mapToLong(TransferTaskEntity::payloadLength).sum();
     }
@@ -356,6 +363,60 @@ public class TransferTaskService {
         }
     }
 
+    public synchronized String openRealtimeSession(String id,String sourceMode,String endpoint,String target) {
+        String sourceId="wheel-udp-01";
+        sources.save(new DataSourceInfo(sourceId,"动量轮实时遥测","SENSOR",endpoint,"CUBLI",sourceMode,true,Instant.now(),0L,33));
+        byte[] seed="{\"schema\":\"cubli.tm.window.v2\",\"frames\":[]}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        RecognitionResult recognition=recognitionService.recognize("wheel-telemetry.json","application/vnd.cubli.telemetry+json",seed,"SENSOR","动量轮遥测");
+        PriorityDecision priority=classificationService.decide(recognition,"动量轮遥测","CRITICAL",System.currentTimeMillis());
+        TransferTaskEntity parent=new TransferTaskEntity(id,"动量轮实时遥测 · "+id.substring(0,8),"STREAM",1,sourceId,"动量轮遥测",new byte[0],recognition,priority,"MANUAL","DEFLATE",6);
+        parent.realtimeState=new RealtimeTaskState(parent);parent.realtimeState.target=target;parent.realtimeState.sourceMode=sourceMode;parent.state=TaskState.TRANSMITTING;parent.startedAt=System.currentTimeMillis();parent.message="实时窗口进入统一优先级队列，等待源数据";tasks.put(id,parent);network.beginRealtime();return id;
+    }
+    public CompletableFuture<Map<String,Object>> submitRealtimeWindow(String id,long sequence,byte[] raw,int sampleCount,String mode,String algorithm,int level,RealtimeTransport transport) {
+        TransferTaskEntity parent=require(id);RealtimeTaskState state=parent.realtimeState;
+        if(state==null)throw new IllegalArgumentException("不是实时流任务");
+        synchronized(state){
+            if(state.sourceClosed || state.failed)throw new IllegalArgumentException("实时任务已结束");
+            if(state.submitted-state.verified>=8)throw new IllegalStateException("统一队列积压超过8个实时窗口");
+            parent.originalBytes+=raw.length;parent.totalChunks++;parent.mode=mode;state.submitted++;
+        }
+        var job=new TransferTaskEntity(id+"-w"+sequence,"wheel-window-"+sequence+".json","FILE",1,parent.sourceId,parent.businessScene,raw,parent.recognition,parent.priority,mode,algorithm,level);
+        job.realtimeState=state;job.realtimeTransport=transport;job.realtimeSequence=sequence;job.realtimeSampleCount=sampleCount;job.realtimeCompletion=new CompletableFuture<>();queue.offer(job);sources.addBytes(parent.sourceId,raw.length);return job.realtimeCompletion;
+    }
+    public Map<String,Object> realtimeDetails(String id) {
+        TransferTaskEntity task=tasks.get(id);if(task!=null && task.realtimeState!=null)return task.realtimeState.snapshot();
+        return sharedHistory.realtimeDetails(id);
+    }
+    public void finishRealtimeSession(String id) {
+        TransferTaskEntity p=require(id);if(p.realtimeState==null)return;
+        synchronized(p.realtimeState){p.realtimeState.sourceClosed=true;finishRealtimeIfReady(p.realtimeState);}
+    }
+    public void failRealtimeSession(String id,String message) {
+        TransferTaskEntity p=require(id);RealtimeTaskState state=p.realtimeState;if(state==null)return;
+        synchronized(state){state.failed=true;state.sourceClosed=true;p.state=TaskState.FAILED;p.integrityPassed=false;p.completedAt=System.currentTimeMillis();p.message=message;persistRealtime(state);}
+    }
+    private void finishRealtimeIfReady(RealtimeTaskState state) {
+        TransferTaskEntity p=state.parent;
+        if(state.sourceClosed && state.verified==state.submitted && !state.failed){p.state=TaskState.COMPLETED;p.completedAt=System.currentTimeMillis();p.checksum=java.util.HexFormat.of().formatHex(state.originalDigest.digest());p.message="实时流全部窗口已实际接收、解压和SHA-256校验；离线记录可下载";persistRealtime(state);}
+    }
+    private void persistRealtime(RealtimeTaskState state) {
+        try{sharedHistory.saveRealtime(state.parent.view(),state.snapshot());}catch(IOException e){state.parent.message+="；任务统计保存失败："+e.getMessage();}
+    }
+    private void completeRealtimeWindow(TransferTaskEntity job,List<AlgorithmProfile> measured) throws Exception {
+        RealtimeTaskState state=job.realtimeState;TransferTaskEntity p=state.parent;
+        synchronized(state){
+            state.profiles=List.copyOf(measured);state.profileBytes=job.originalBytes;state.verified++;state.samples+=job.realtimeSampleCount;state.processedBytes+=job.originalBytes;
+            state.originalDigest.update(job.data);state.restoredDigest.update(job.restoredData);
+            p.decision=job.decision;p.state=TaskState.TRANSMITTING;p.completedChunks++;p.compressedBytes+=job.compressedBytes;p.compressionMillis+=job.compressionMillis;p.transferMillis+=job.transferMillis;p.decompressionMillis+=job.decompressionMillis;p.retryCount+=job.retryCount;p.integrityPassed&=job.integrityPassed;p.message="窗口 "+job.realtimeSequence+" 已通过统一压缩、UDP实际接收与SHA-256校验";
+            for(ChunkMetric c:job.chunks)p.chunks.add(new ChunkMetric((int)job.realtimeSequence,state.processedBytes-job.originalBytes,c.originalBytes(),c.compressedBytes(),c.algorithm(),c.level(),c.chunkSizeBytes(),c.compressionMillis(),c.modeledTransferMillis(),c.decompressionMillis(),c.actualRateKbps(),c.predictedRateKbps(),c.checksumPassed(),c.retries(),System.currentTimeMillis()-p.startedAt));
+            p.curve.addAll(job.curve);p.adjustments.addAll(job.adjustments);
+            while(p.chunks.size()>2000)p.chunks.remove(0);while(p.curve.size()>2000)p.curve.remove(0);while(p.adjustments.size()>200)p.adjustments.remove(0);
+            if(state.verified%10==0)persistRealtime(state);finishRealtimeIfReady(state);
+        }
+        job.realtimeCompletion.complete(Map.of("taskId",p.id,"rawBytes",job.originalBytes,"compressedBytes",job.compressedBytes,"compressionMillis",job.compressionMillis,"verified",true));
+        job.data=null;job.restoredData=new byte[0];
+    }
+
     private void process(TransferTaskEntity task) {
         task.workerOwned = true;
 
@@ -373,20 +434,20 @@ public class TransferTaskService {
                 throw new IllegalStateException("任务数据已释放，无法执行");
             }
 
-            List<AlgorithmProfile> availableProfiles = profiles.profile(
+            List<AlgorithmProfile> availableProfiles = task.realtimeTransport==null ? profiles.profile(
                     taskData, task.recognition, task.priority,
-                    task.mode, task.manualAlgorithm, task.manualLevel);
+                    task.mode, task.manualAlgorithm, task.manualLevel) : profiles.profileRealtime(taskData,task.mode,task.manualAlgorithm,task.manualLevel);
             ensureTaskActive(task);
 
             int offset = 0;
             int index = 0;
-            long strategyStarted = 0;
-            CompressionDecision previous = null;
+            long strategyStarted = task.realtimeState==null?0:task.realtimeState.strategyStarted;
+            CompressionDecision previous = task.realtimeState==null?null:task.realtimeState.parent.decision;
             List<CompressedChunkEntry> compressedChunks = new ArrayList<>();
 
             while (offset < taskData.length) {
                 ensureTaskActive(task);
-                NetworkSample actualBefore = network.current();
+                NetworkSample actualBefore = task.realtimeTransport==null?network.current():network.realtimeCurrent();
 
                 if (actualBefore.quality() == NetworkQuality.DISCONNECTED) {
                     if (task.priority.cacheAllowed()) {
@@ -443,13 +504,17 @@ public class TransferTaskService {
                     strategyStarted = System.currentTimeMillis();
                 }
 
+                if(task.realtimeTransport!=null){
+                    decision=new CompressionDecision("JSON字段校验与一秒组窗",decision.algorithm(),decision.level(),taskData.length,false,false,decision.sendOrder(),decision.estimatedCompressionMillis(),decision.estimatedTransferMillis(),decision.estimatedDecompressionMillis(),decision.estimatedTotalMillis(),decision.estimatedCompressedRatio(),decision.reason()+"；统一实时UDP窗口");
+                    task.realtimeState.strategyStarted=strategyStarted;
+                }
                 previous = decision;
                 task.decision = decision;
                 task.state = TaskState.TRANSMITTING;
                 task.message = "分块 " + index + " 使用 " + decision.algorithm()
                         + "-" + decision.level();
 
-                int length = Math.min(decision.chunkSizeBytes(), taskData.length - offset);
+                int length = task.realtimeTransport==null?Math.min(decision.chunkSizeBytes(), taskData.length - offset):taskData.length;
                 task.totalChunks = task.completedChunks
                         + (int)Math.ceil((taskData.length - offset) / (double)length);
                 byte[] chunk = Arrays.copyOfRange(taskData, offset, offset + length);
@@ -464,19 +529,20 @@ public class TransferTaskService {
                                 .compress(chunk, decision.level());
                         double cMs = elapsed(c0);
 
-                        NetworkSample actual = network.current();
-                        double modeled = compressed.length / 1024.0 * 8.0
-                                / Math.max(1.0, actual.throughputKbps()) * 1000.0
-                                * (1.0 + actual.packetLossPercent() / 100.0);
-                        Thread.sleep(Math.min(delayCapMillis,
-                                Math.max(8, Math.round(modelledDelayMillis(modeled)))));
-                        ensureTaskActive(task);
-
-                        task.state = TaskState.VERIFYING;
-                        long d0 = System.nanoTime();
-                        ReceiverService.ReceiveResult restored = receiver.restore(
-                                chunk, compressed, decision.algorithm(), decision.level());
-                        double dMs = elapsed(d0);
+                        NetworkSample actual;
+                        double modeled,dMs;ReceiverService.ReceiveResult restored;
+                        if(task.realtimeTransport!=null){
+                            double queueMs=Math.max(0,task.startedAt-task.queuedAt);if(attempts==0)task.realtimeState.queueMillis+=queueMs;
+                            RealtimeTransport.Receipt receipt=task.realtimeTransport.deliver(chunk,compressed,decision.algorithm(),decision.level());
+                            modeled=receipt.transferMillis();dMs=receipt.decompressionMillis();
+                            restored=receiver.verify(chunk,receipt.restored());
+                            task.realtimeState.wireBytes+=receipt.wireBytes();
+                            actual=network.recordUdpReceipt(receipt.wireBytes()*8.0/1024.0/Math.max(.001,receipt.intervalMillis()/1000.0),receipt.transferMillis(),queuedBytes(),queueSize());
+                        }else{
+                            actual=network.current();modeled=compressed.length/1024.0*8.0/Math.max(1.0,actual.throughputKbps())*1000.0*(1.0+actual.packetLossPercent()/100.0);
+                            Thread.sleep(Math.min(delayCapMillis,Math.max(8,Math.round(modelledDelayMillis(modeled)))));ensureTaskActive(task);
+                            task.state=TaskState.VERIFYING;long d0=System.nanoTime();restored=receiver.restore(chunk,compressed,decision.algorithm(),decision.level());dMs=elapsed(d0);
+                        }
 
                         if (isRetryLimitFaultInjectionTask(task)) {
                             throw new IllegalStateException("测试故障注入：retry-limit-fault-test.txt 强制分块完整性校验失败");
@@ -487,7 +553,7 @@ public class TransferTaskService {
                         double observedRateKbps = compressed.length > 0
                                 ? compressed.length * 8.0 / Math.max(1.0, modeled)
                                 : actual.throughputKbps();
-                        actual = network.recordTransfer(observedRateKbps, actual.rttMillis(), attempts,
+                        if(task.realtimeTransport==null)actual = network.recordTransfer(observedRateKbps, actual.rttMillis(), attempts,
                                 Math.max(0L, taskData.length - offset - length), queueSize());
                         compressedChunks.add(new CompressedChunkEntry(index, offset, length,
                                 compressed, decision.algorithm(), decision.level(), cMs, modeled, dMs));
@@ -499,7 +565,7 @@ public class TransferTaskService {
                         feedback.update(predicted, actual.throughputKbps());
                         double error = Math.abs(predicted - actual.throughputKbps())
                                 / Math.max(1.0, actual.throughputKbps()) * 100.0;
-                        long elapsed = System.currentTimeMillis() - task.startedAt;
+                        long elapsed = System.currentTimeMillis() - (task.realtimeState==null?task.startedAt:task.realtimeState.parent.startedAt);
 
                         task.curve.add(new NetworkCurvePoint(elapsed,
                                 actual.throughputKbps(), predicted,
@@ -536,6 +602,7 @@ public class TransferTaskService {
 
             ensureTaskActive(task);
             task.restoredData = taskData;
+            if(task.realtimeTransport!=null){completeRealtimeWindow(task,availableProfiles);return;}
             byte[] dcczPayload = buildCompressedArchive(task, compressedChunks);
             task.compressedArchive = packagePayloads.buildCompressedZipView(task, dcczPayload);
             ensureTaskActive(task);
@@ -561,6 +628,12 @@ public class TransferTaskService {
                     "TRANSFER", task.id, task.message,
                     task.retryCount >= maxRetries ? "检查链路并人工补传" : "重新加入传输队列");
         } finally {
+            if(task.realtimeCompletion!=null && !task.realtimeCompletion.isDone()){
+                RealtimeTaskState state=task.realtimeState;
+                synchronized(state){state.parent.retryCount+=task.retryCount;if(!state.failed)failRealtimeSession(state.parent.id,task.message);}
+                task.realtimeCompletion.completeExceptionally(new IllegalStateException(task.message));
+                task.data=null;task.restoredData=new byte[0];
+            }
             task.workerOwned = false;
         }
     }
@@ -582,6 +655,7 @@ public class TransferTaskService {
     }
 
     private void ensureTaskActive(TransferTaskEntity task) throws InterruptedException {
+        if(task.realtimeState!=null && task.realtimeState.failed)throw new CancellationException("实时会话已失败，未发送窗口保留在源端离线记录中");
         if (task.cancelRequested || task.state == TaskState.CANCELLED) {
             throw new CancellationException("任务已取消");
         }

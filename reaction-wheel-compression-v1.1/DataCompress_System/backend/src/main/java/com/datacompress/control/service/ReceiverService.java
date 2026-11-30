@@ -18,6 +18,10 @@ public class ReceiverService {
     public ReceiveResult restore(byte[] original, byte[] compressed,
                                  String algorithm, int level) throws Exception {
         byte[] restored = registry.require(algorithm).decompress(compressed);
+        return verify(original,restored);
+    }
+
+    public ReceiveResult verify(byte[] original,byte[] restored)throws Exception {
         boolean equal = Arrays.equals(original, restored);
         return new ReceiveResult(equal, sha256(original), sha256(restored), restored,
                 equal ? "接收、解压、完整性校验成功" : "校验失败，需要补传");

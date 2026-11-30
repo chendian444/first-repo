@@ -85,7 +85,7 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer) })
         </div>
       </section>
 
-      <section class="panel strategy-chart-panel">
+      <section class="panel strategy-chart-panel"><p v-if="data.realtime" class="stream-note">同一实时任务：{{data.task.id}} · {{data.compressionCurve.basis}}</p>
         <PanelTitle title="压缩率–总耗时分析" icon="〽" />
         <LineChart
           :labels="ratioLabels"
@@ -95,9 +95,9 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer) })
           :y-interval="curveAxis.interval"
           :height="300"
         />
-        <div class="recommend-band" :style="{ left: '30%', width: '24%' }"><span>推荐区间<br><b>{{ data.compressionCurve.bestTime }} 秒</b></span></div>
+        <div v-if="!data.realtime" class="recommend-band" :style="{ left: '30%', width: '24%' }"><span>推荐区间<br><b>{{ data.compressionCurve.bestTime }} 秒</b></span></div>
         <div class="chart-summary-grid">
-          <div><span>推荐压缩率</span><b>50%~60%</b></div>
+          <div><span>推荐压缩率</span><b>{{data.realtime?`${data.compressionCurve.recommended[0].toFixed(1)}%`:'50%~60%'}}</b></div>
           <div><span>对应总耗时</span><b>{{ data.compressionCurve.bestTime }} 秒</b></div>
           <div><span>推荐区间耗时降幅</span><b>{{ recommendedSaving }}</b></div>
           <div><span>当前算法</span><b>{{ data.task.algorithmId.toUpperCase() }}</b></div>
@@ -139,11 +139,11 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer) })
                   <span>{{ Number(task.progressPercent || 0).toFixed(1) }}%</span>
                 </td>
                 <td>
-                  <a v-if="task.packageKind !== 'FOLDER'" :href="`/api/tasks/${task.id}/content/file`" target="_blank" rel="noopener">打开文件</a>
+                  <a v-if="task.packageKind !== 'FOLDER' && task.packageKind !== 'STREAM'" :href="`/api/tasks/${task.id}/content/file`" target="_blank" rel="noopener">打开文件</a>
                   <button v-else class="queue-action-disabled" type="button" disabled aria-disabled="true">打开文件</button>
                 </td>
                 <td>
-                  <a :href="`/api/tasks/${task.id}/browse`" target="_blank" rel="noopener">打开文件夹</a>
+                  <a v-if="task.packageKind==='STREAM'" :href="`/api/wheel/replay/recordings/sender/${task.id}.zip`">离线记录</a><RouterLink v-if="task.packageKind==='STREAM'" to="/wheel">实时遥测</RouterLink><a v-else :href="`/api/tasks/${task.id}/browse`" target="_blank" rel="noopener">打开文件夹</a>
                 </td>
               </tr>
               <tr v-if="!tasks.length"><td colspan="6" class="queue-empty">暂无传输任务</td></tr>

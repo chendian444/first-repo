@@ -1,124 +1,189 @@
-# 原数据压缩传输系统 · 抓包实时UDP遥测版 v2.0（抓包替代验证 + 实物UDP接入）
+# 数据压缩传输系统 · 动量轮统一链路 v2.1 操作步骤
 
-本版直接修改原Java后端和Vue的“动量轮遥测”页面，不使用上一版独立9030网页。系统支持实物实时UDP接入和抓包回放两种数据源，共用压缩、1Hz UDP发送、接收解压和遥测显示。当前没有实物时，用你提供的150秒历史抓包按30Hz在线回放验证；有实物后只需切换数据源和监听地址，不需要更换系统。
+本版保留原 Java/Vue 系统和左侧四个页面，把动量轮的一秒数据窗放进原 `TransferTaskService` 优先级队列，由原传输工作线程调用数据识别、压缩性能画像、策略选择、算法实现和接收校验。传输监控、策略分析、效果展示使用同一个 STREAM 任务 ID。
 
-## 1. Windows完整运行包
+**本版的交付结果是自动生成的离线文件，同时保留实时 UDP 传输、参数表和记录日志。** 抓包只替代目前缺少的设备：切换到实物 UDP 后仍走同一条链路，不需要重新开发。
 
-环境仅需 **Java17以上、Node.js18.17以上**，推荐Java17/21及Node.js22 LTS。ZIP已经包含可运行JAR、构建后的前端、桥接运行依赖和原始抓包资源；日常启动不需要Maven、npm编译、Python或Flask。
+## 1. 两台电脑分别启动
 
-1. 将完整运行包解压到新目录，例如`D:\WheelReplay-v2\DataCompress_System`。不要在ZIP内部运行，不要覆盖正在使用的旧系统。
-2. Windows PowerShell检查：
+下载 `data-compress-wheel-unified-v2.1.zip`，在发送端和接收端电脑分别完整解压，例如 `D:\Wheel-v2.1\DataCompress_System`。不要在 ZIP 里直接运行。正常使用只需要 **Java 17+、Node.js 18.17+**（推荐 Java 17/21、Node.js 22），不需要 Python、Flask、Maven。
+
+在 Windows PowerShell 检查：
 
 ```powershell
 java --version
 node --version
 ```
 
-3. 双击 **start-system.bat**。它检查运行环境，启动原后端与原前端桥接，等服务就绪后打开：
+### 先启动接收端电脑
 
-**http://127.0.0.1:18080/wheel**
-
-4. 左侧仍为“传输监控 / 策略分析 / 效果展示 / 动量轮遥测”。进入动量轮页面默认选中“实时UDP遥测”，原串口页面保留在另一个标签中。
-5. 数据源选“抓包回放（替代实物）”，再选择JSONL或PCAP、源数据时序、压缩算法与等级，点击 **开始实时传输**。
-6. 保持启动窗口打开。数据在约1秒后出现在“固定遥测包”，每秒刷新一包。点击 **查看当前UDP报文** 可直接查看收到的当前消息；下面显示最近实时收包记录，输出不是离线文件。
-7. 点击 **停止传输** 后，剩余样本在下一秒窗口发出；显示“已停止”。结束使用时在启动窗口Ctrl+C，脚本只停止自己启动的进程。
-
-本次提供的抓包源有4546条。固定30Hz模式约151.5秒，原始时序模式150秒、平均30.3Hz；最后一个尾窗仍按正常秒调度发送，所以总包数与启动边界有关，不承诺恰好150包。勾选“循环回放”可持续运行，每轮记录loopIndex，源序号回到录包开头不会被误判为旧包。
-
-## 2. 实物实时UDP接入（同一个系统）
-
-1. 先停止当前回放。在同一页面“数据源模式”切换为 **实物实时UDP**。
-2. “本机监听IPv4”填`0.0.0.0`（接收本机各网卡），端口默认`8008`。这是绑定本机地址，不是ESP32的IP。可按实际设备目的端口修改。
-3. 设备/ESP32应向**运行Java后端的计算机实际网卡IP:8008**发送现有`type=status` JSON，每个UDP报文一条；设备约30Hz，系统按实际到达接收，不生成假采样。
-4. 选择算法和等级，点击 **开始实时传输**。监听会一直运行，不会像录包一样150秒结束。输入计数、1Hz收包列表、固定遥测表和曲线会随实物状态更新。
-5. 只对所用网卡/受控网络放行监听UDP端口。其他console/抓包程序如果已占8008，先停止该监听或改用独占端口并配置单向转发；不能依赖SO_REUSEADDR让两边都收到。
-6. 停止后可切回抓包回放，不改压缩/接收协议。运行中仍可修改算法/等级，监听地址和端口的修改需先停止。
-
-原生输入字段必须为现有21字段：`type,seq,up_ms,age_ms,valid,gx,gy,gz,ax,ay,m1,m2,m3,iq1,iq2,iq3,pid1,pid2,pid3,rcx,rcy`。不需要上一版wheel.debug16.v1包装，也不需要AT32直接生成JSON；沿用已能上报status的ESP32即可。
-
-实物模式不生成历史capture时间：`captureUnixMs=null`，`receivedUnixMs`是当前PC接收时间，帧origin为LIVE_UDP，sourceEndpoint记录来源。回放帧origin为REPLAY，两者在界面和消息内区分。
-
-当前一个会话锁定首条合法报文的来源IP，只支持一个配置源；多个设备应分别部署/分配端口，不能混入同一会话。相同seq+up_ms且内容一致的重复包被忽略，不同seq而值相同仍保留；同计数内容冲突会报错。源协议没有可靠boot_id，只能用seq和up_ms同时显著归零推断重启；极端延迟或多设备混发仍可能误判，必要时重新开始会话。
-
-无报文时每秒仍发0样本心跳，表格不填假零，源有效性/age和主机陈旧分别显示。raw valid=false状态完整进入包中，接收表标无效。UDP没有身份认证，监听结果不等于证明发送方一定是实物。
-
-Windows后端本地运行时，设备发往Windows网卡IP:8008。后端在Rocky、Windows持有无线网卡时，可给VirtualBox NAT增加**UDP**规则：Windows实际网卡IP:8008 → Rocky:8008，Rocky页面监听0.0.0.0:8008，并按需配置Rocky活动firewalld zone及Windows规则。SSH网页隧道不转发这个UDP入口。也可选择桥接/现有网关转发，校园网若隔离终端仍需可互通的受控网络。
-
-没有实物时，可在页面选择实物实时UDP、监听127.0.0.1:8008并开始，然后另开终端运行`py -3.11 .\tools\simulate-device.py --host 127.0.0.1 --port 8008 --count 180`。它用历史status原文模拟约6秒ESP32上报，不发控制指令；这只是软件链路测试，不声称已经完成无线/实物验收。
-
-## 3. 选择算法、等级
-
-| 算法 | 页面等级 | UDP payload里的实际编码 |
-|---|---|---|
-| DEFLATE | 0～9 | zlib封装的DEFLATE |
-| GZIP | 0～9 | 标准GZIP |
-| BZIP2 | 1～9 | 标准BZIP2 |
-| LZMA | 0～6 | XZ容器 / LZMA2，限制实时内存峰值 |
-| NONE | 固定0 | 不压缩，仍保留相同UDP封装 |
-
-这些选项调用原系统的实际压缩实现，不是界面模拟。运行中改变算法/等级后，点击 **应用算法与等级**，下一个窗口生效，当前报文显示实际使用值。切换数据源模式、监听、抓包、时序、循环或外部目标需要先停止。
-
-**30Hz→1Hz是组窗发包频率，不是压缩率30倍。** 每个包保留该秒的全部样本；固定遥测表取最新源样本，曲线保留最近600点。不同序号而数值相同的样本也保留，不为了凑30帧而丢弃或补造样本。
-
-字节统计分别显示：窗口JSON原文、实际压缩载荷、整个UDP消息。页面累计节省基线在抓包模式为解析后紧凑status JSON，在实物模式为有效去重后收到的原始status UDP载荷，包含Base64和包头的UDP载荷计入输出；不含IP/UDP头、网络重传或浏览器HTTP流量。NONE或低等级可能使总消息变大，节省为负时如实显示，不自动偷偷换算法。
-
-## 4. 实时链路与遥测表
-
-```text
-随包JSONL/PCAP（真实历史采集）
-        ↓ Java源端按30Hz/原时序回放
-真实UDP 127.0.0.1:19020
-        ↓ 原Java压缩系统：1秒窗口、所选算法/等级
-真实UDP 127.0.0.1:19021
-        ↓ UDP Socket接收、解压、长度/CRC校验
-原Vue /wheel：固定遥测包、原码、曲线、实时收包列表
-```
-
-固定遥测包按截图的参数表形式显示21个真实字段：报文类型、ESP32序号、运行时间、数据年龄、有效标志，三轴角速度、两轴融合倾角、三轮rpm、三路Iq、三路PID、两路Rc反馈。可切换“全部 / 姿态 / 驱动 / 通信”视图，它们是同一个包的字段分组，不另造多个不存在的源包。
-
-轮速单位采用新字段文档的rpm；ax/ay是融合角，不是线加速度。原码列是数值重新编码的IEEE754位模式/整数十六进制，不是原始JSON文本。
-
-valid=false或源age≥200ms的测量显示无效；主机无新样本超过2.5秒显示陈旧。up_ms属于ESP32，不是AT32采样时间或UTC；captureUnixMs保留历史采集时间，receivedUnixMs为本次回放入站时间。
-
-这段录包中的三路轮速、PID、Rc反馈全为0，显示零不是丢通道。没有电压、保护故障位、姿态角Z，不能照搬图片中的航天专用参数。源数据经过小数位输出，压缩不能恢复未记录精度。
-
-## 5. 可选外部UDP Socket接收
-
-系统默认已经通过19021完成真实UDP收发，页面显示的是解压接收结果，不是发送前的数据预览。无需额外接收程序。
-
-两种源模式都可外发。若需要另一进程/计算机接收：先停止回放，勾选“同时发给外部UDP接收程序”，填接收方IPv4、端口（默认127.0.0.1:19022），再启动回放。每秒将同一条压缩包额外发给该目标；内置接收继续供页面展示，外发计数单独统计。
-
-随包有可选实时接收例程，使用Python3.10以上；它不写离线文件：
+1. 双击 **start-receiver.bat**，保持启动窗口打开。
+2. 等待 Ready，浏览器将打开：**http://127.0.0.1:18090/wheel-receiver**。
+3. 页面应显示“接收端”“等待 UDP”，UDP 监听 **0.0.0.0:19031**。它是独立后端和页面，不依赖发送端电脑的浏览器。
+4. 在接收电脑运行 `ipconfig`，记录与发送电脑互通的实际网卡 IPv4，例如 `192.168.137.20`。发送目标应填写这个地址。
+5. 两台电脑间需要允许接收端的 UDP 19031。若 Windows 防火墙拦截，在可信的专用网络上使用管理员 PowerShell 添加对应规则：
 
 ```powershell
-py -3.11 .\tools\receive-telemetry.py --bind 127.0.0.1 --port 19022
+New-NetFirewallRule -DisplayName "Wheel telemetry UDP 19031" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 19031 -Profile Private
 ```
 
-另一台接收机绑定自己的网卡地址，页面目标填该机IP，按需放行对应UDP端口。不要让两个接收程序占同一端口；19020是源输入，19021是内置接收，外部例程用19022。
+网页只需在接收电脑本机打开；无需向网络开放网页 API。校园网若隔离客户端，应使用能互通的局域网或自建热点。
 
-UDP输出为UTF-8 JSON，每个数据报一包：
+### 再启动发送端电脑
+
+1. 双击 **start-system.bat**，打开 **http://127.0.0.1:18080/wheel**。
+2. 在“实时 UDP 遥测”标签选择“抓包回放”，抓包 JSONL、时序固定 30Hz；暂不勾选循环。
+3. 选择策略模式：
+   - **手动**：指定 DEFLATE/GZIP/BZIP2/LZMA/NONE 和等级。
+   - **自动**：对当前一秒窗测量候选算法的压缩大小、压缩/解压耗时，再由原策略服务结合预测和反馈选择。
+4. **勾选“发送到独立接收端（等待摘要确认）”**。目标填接收端电脑实际 IPv4，端口 **19031**。
+5. 点击“开始实时传输”。接收端约一秒后出现参数表、收包计数、实时打印和离线文件下载入口。
+6. 发送端页面显示同一任务 ID，点击“传输监控 / 策略分析 / 效果展示”可查看当前流的统一处理结果。
+7. 需要结束时点击发送端“停止传输”，等状态变为“已停止”、待处理窗口清空后，再关闭启动窗口。完整回放会自行结束。
+
+**同一台电脑也可同时开两个 BAT**，端口已分开：外部目标填 `127.0.0.1:19031`。如果不勾独立接收，则走发送进程内的 `127.0.0.1:19021` 自检接收，接收端电脑不会收到。这是两种部署选择。
+
+| 作用 | 所在电脑/进程 | 默认地址或端口 |
+|---|---|---|
+| 设备实时 status 输入 | 发送端后端，仅实物模式启动 | UDP 8008 |
+| 历史抓包回放的内部源入口 | 发送端本机 | UDP 127.0.0.1:19020 |
+| 发送端页面 | 发送电脑浏览器 | http://127.0.0.1:18080/wheel |
+| 发送端后端 API | 发送电脑本机 | TCP 18082 |
+| 进程内自检接收 | 发送电脑本机 | UDP 127.0.0.1:19021 |
+| 独立接收端 UDP | 接收电脑后端 | UDP 0.0.0.0:19031 |
+| 独立接收端页面 | 接收电脑浏览器 | http://127.0.0.1:18090/wheel-receiver |
+| 独立接收端 API | 接收电脑本机 | TCP 18092 |
+
+`127.0.0.1` 永远指当前电脑；跨电脑传输不能填发送电脑自己的 127.0.0.1。网页 HTTP 地址和 UDP 数据目的地址也不同。
+
+## 2. 离线文件和实时打印
+
+运行时自动写文件，不需要先点击导出。启动脚本统一使用下列位置：
+
+```text
+发送端 DataCompress_System/runtime/wheel-recordings/sender/<任务UUID>/
+接收端 DataCompress_System/runtime/wheel-recordings/receiver/<任务UUID>/
+```
+
+| 文件 | 内容 |
+|---|---|
+| telemetry.csv | 每个采样一行，接收/历史采集时间、来源、序号、有效性与各物理通道 |
+| source-frames.jsonl | 发送端已接纳的逐帧源记录，含原始 21 字段 status |
+| received-frames.jsonl | 接收端实际解压后的逐帧记录，含同样的 status |
+| compressed-udp.jsonl | 实际压缩 UDP 窗口 JSON，包括算法/等级、Base64 载荷、CRC32、SHA-256 |
+| recording-log.jsonl | 开始、窗口写入、收到确认、结束或错误的过程日志 |
+
+同名文件按角色使用，另一角色不产生内容的文件可能为空。发送端压缩日志包含发送尝试，重试时可能出现相同窗口；接收端正常会话内去重后只写一次。CSV 中的 `ax/ay` 是融合倾角，不是线加速度；通道单位采用随包新终端字段说明。
+
+页面“离线输出与实时记录”面板持续打印：时间、包序号、算法/等级、保存样本数和最新 status 内容。日志自动跟随可关闭，手动滚动查看。后端也打印同样的信息，启动脚本将其保存到 `runtime/logs/sender/backend.log`（接收端为 `runtime/logs/receiver/backend.log`）。可另开 PowerShell 实时查看：
+
+```powershell
+Get-Content .\runtime\logs\sender\backend.log -Tail 20 -Wait
+```
+
+Linux 使用：
+
+```bash
+tail -n 20 -f runtime/logs/sender/backend.log
+```
+
+点“下载离线结果包 / 当前快照”可获得上述文件的 ZIP。运行中下载是当时已写入内容的快照；停止并排空后下载才是完整结果。“本机历史离线结果”可在页面刷新或进程重启后下载已有会话。目录不会自动删除，请预留磁盘并自行归档。文件按完整记录刷新到操作系统，未承诺断电级 fsync 持久性。
+
+本次随包实录包含 **4546 帧**。固定 30Hz 回放约 151.5 秒，完整验证得到 **152 个一秒窗口**；开始/结束边界和调度会影响尾窗样本数，不能要求每包恰好 30 帧。30Hz→1Hz 指组窗发送频率，所有样本保留，不是降采样，也不表示字节一定压缩 30 倍。
+
+## 3. 页面滚动和接收端查看
+
+- `/wheel` 的实时遥测区域有独立、可见的纵向滚动条，参数多时可以一直滚到离线记录与收包列表。
+- 参数表有独立滚动条；日志面板有独立滚动条，避免把整页无限撑长。
+- 接收端专用页面 `/wheel-receiver` 有自己的参数表、UDP 报文详情、收包记录、离线文件和日志，不提供源启动控件。
+- 原系统的文件任务接收页 `/receiver` 保留；本次动量轮独立接收使用 `/wheel-receiver`。
+- 源结束后数据会保留，随后质量指示可显示陈旧；这不代表文件丢失。接收进程重启后实时表等待新包，旧文件在历史列表中。
+
+## 4. 统一压缩传输链路和三个分析页面
+
+```text
+抓包回放约30Hz / 设备status UDP约30Hz
+  → 字段校验、逐帧记录、1秒组窗
+  → 原TransferTaskService优先级队列与transfer-worker
+  → 原识别/分类、实测压缩画像、原预测/策略/反馈
+  → 原算法实现按实际算法和等级压缩
+  → UDP发往所选接收端
+  → 接收端解压、长度+CRC32+SHA-256校验、写离线文件
+  → 返回cubli.receipt摘要确认
+  → 统一任务记录完成窗口与耗时，三个原页面显示同一个任务
+```
+
+独立接收模式只向所选接收机发包，不再旁路发一份本地成功包。发送端显示的接收预览在远端确认后才更新；需要查看真正接收落盘状态，应打开接收电脑页面。
+
+- **传输监控**：真实窗口、统一任务 ID、实际队列、已确认窗口、算法、字节数和重试。源端停止通过 `/wheel` 操作，流任务不使用文件任务的暂停/续传接口。
+- **策略分析**：同一个一秒窗各候选算法的实测压缩比、压缩/解压耗时。自动模式使用原策略选择；预测传输成本明确标为估计，不冒充链路实测。手动模式只有用户指定配置。
+- **效果展示**：累计源/压缩字节、实际压缩与解压耗时、UDP确认耗时和排队耗时。不再用预设倍率生成动量轮结果；未实际进行未压缩对照传输，因此不伪造“节省传输时间”。
+
+UDP确认耗时是往返确认观测量，扣除了接收端报告的解压耗时；还包含网络、接收落盘和系统调度开销，不等同于单向物理网络延迟。确认间隔吞吐是实际应用流量，并非测出了网卡极限带宽。首次窗口使用明确标识的启动估计，随后反馈来自实际确认。
+
+运行中可以切换手动/自动、算法/等级并点击“应用算法与等级”，下一个提交的窗口生效；已经排队的窗口保留提交时配置。输入地址、源模式、外部目的地需停止后修改。
+
+| 手动算法 | 允许等级 | 载荷格式 |
+|---|---|---|
+| DEFLATE | 0～9 | zlib封装DEFLATE |
+| GZIP | 0～9 | 标准GZIP |
+| BZIP2 | 1～9 | 标准BZIP2 |
+| LZMA | 0～6 | XZ/LZMA2，限制实时内存峰值 |
+| NONE | 0 | 不压缩，相同UDP封装 |
+
+自动模式为实时窗口测量 NONE0、DEFLATE1/6、GZIP1/6、BZIP2 3、LZMA1 候选集，并非穷举全部等级。低熵程度不高或 NONE 可能使含 Base64 和头部的总 UDP 字节变大，页面如实显示。
+
+## 5. 接入真实动量轮（保留接口，无需现物也能验软件）
+
+1. 停止回放，数据源改为 **实物实时 UDP**，监听 `0.0.0.0:8008`。
+2. ESP32/既有测控终端把每条原生 `type=status` JSON 发往**发送端后端电脑实际IP:8008**。约 30Hz，一条 UDP 一个 JSON。
+3. 仍选择压缩策略、独立接收端实际IP:19031，再开始。源持续接收，不受抓包 150 秒时长限制。
+4. UDP 8008 被其他测控程序占用时，改独占端口并配置源端单向镜像，不让两个 Socket 争抢同一端口。
+
+输入使用新终端的 21 个字段：
+
+```text
+type,seq,up_ms,age_ms,valid,
+gx,gy,gz,ax,ay,m1,m2,m3,iq1,iq2,iq3,pid1,pid2,pid3,rcx,rcy
+```
+
+`m1/m2/m3` 按该新终端说明为 rpm；`ax/ay` 为倾角。本次录包三路轮速、PID 和 Rc 全零，是源值如此，不填造电压或其他未提供字段。`valid=false` 和负 age 完整保留，参数表显示质量状态。
+
+实物帧标识 `origin=LIVE_UDP`，`captureUnixMs=null`，主机接收时间为 `receivedUnixMs`；回放标识 `origin=REPLAY` 并保留历史采集时间。当前只支持一个设备来源IP，合法首包锁定来源；重复源计数和内容相同会去重，冲突会报错。源没有可靠 boot_id，重启只依据计数回绕启发推断，复杂重启/迟到需重新开会话。
+
+无输入时可以产生零样本心跳窗，不生成假采样。历史采集文件与真实 UDP 是互换入口，压缩和接收端无需改动。
+
+软件模拟检验：页面选实物 UDP、监听 `127.0.0.1:8008` 并开始，在另一个终端执行（仅这个辅助工具需要 Python 3.10+）：
+
+```powershell
+py -3.11 .\tools\simulate-device.py --host 127.0.0.1 --port 8008 --count 180
+```
+
+这是 UDP 接口测试，不能替代无线硬件验收；系统不发送起立、摇杆或电机控制命令。
+
+## 6. UDP 报文与可靠性边界
+
+实时压缩窗口是 UTF-8 JSON，示意结构如下，省略的长度和载荷不能用作合法测试包：
 
 ```json
-{"type":"cubli.telemetry","version":2,"schema":"cubli.tm.window.v2","runId":"...","packetSeq":0,"windowStartUnixMs":0,"windowEndUnixMs":1000,"sampleCount":30,"algorithm":"GZIP","level":6,"encoding":"base64","rawBytes":0,"compressedBytes":0,"crc32":"...","payload":"..."}
+{"type":"cubli.telemetry","version":2,"schema":"cubli.tm.window.v2","runId":"UUID","taskId":"UUID","windowTaskId":"UUID-w0","packetSeq":0,"windowStartUnixMs":0,"windowEndUnixMs":1000,"sampleCount":30,"algorithm":"GZIP","level":6,"strategyMode":"MANUAL","encoding":"base64","rawBytes":12345,"compressedBytes":1234,"crc32":"...","sha256":"...","endOfStream":false,"payload":"..."}
 ```
 
-上面只说明字段结构，长度和payload省略，不能当作合法报文重放。真实报文在页面“查看当前UDP报文”里持续更新。
+接收：Base64解码→对应算法解压→长度/CRC32/SHA-256检查→窗口JSON解析→写接收文件→返回确认：
 
-接收过程：Base64解码 → 根据algorithm解压 → 检查rawBytes、CRC32 → 解析窗口JSON。解压结果含runId和frames；每帧保留ordinal、loopIndex、captureIndex、captureUnixMs、receivedUnixMs和原始21字段status。按ordinal可恢复原录包到达顺序；窗口发送时按源seq整理，跨窗迟到不无限等待。
+```json
+{"type":"cubli.receipt","runId":"UUID","packetSeq":0,"sha256":"...","decompressionMillis":0.12}
+```
 
-HTTP接口用于网页控制/显示：
+解压窗的 frames 保留每个源 status 和来源/时间/顺序元数据，可按 ordinal 恢复原到达顺序。参数表取最新样本，每包不是只留最后一帧。
 
-- GET /api/wheel/replay/options、/status
-- PUT /api/wheel/replay/config
-- POST /api/wheel/replay/start、/stop
+发送每次等待确认最多 2 秒，沿用原任务最多 3 次重试（总最多4次尝试）。重试仍是同一窗口，接收端会话内去重、重复返回确认。目标不可达或校验不符不会显示成功；源端未确认的原始记录仍在离线文件。积压达到8个未完成窗时明确失败，避免无限占用内存；失败后修复目标，重新开始一个会话，不承诺自动恢复上一个源进度。
 
-控制HTTP轮询约2Hz，源约30Hz，UDP包约1Hz，是三个不同频率。接口和页面都在原系统中。
+本版没有应用层分片：大 UDP 包可能在网络层分片，NONE 尤其明显；单包上限60000字节、解压上限262144字节、每窗最多256帧，超过明确报错。ACK/SHA用于一致性确认，不提供身份认证、加密、exactly-once持久化或公网可靠性保证。接收端重启会清空内存去重状态。持续多设备并发应分别部署/分配端口。1Hz为目标调度，过载、重试和队列等待可造成延迟。
 
-截图仅提供表格样式，没有外部软件的私有Socket协议。本版提供可工作的压缩协议、接收器和原系统表格；若需接到图中的具体软件，仍需按对方字段协议适配。
+## 7. Windows + VirtualBox Rocky + Xshell + VS Code（wheellinux）
 
-## 6. Windows + VirtualBox Rocky + Xshell + VS Code（wheellinux）
-
-将完整DataCompress_System目录上传到Rocky，例如`/home/wheellinux/DataCompress_System`。首次安装Java与curl，Node.js使用满足版本的已有安装：
+把完整目录传到 `/home/wheellinux/DataCompress_System`。Rocky 安装 Java 和 curl，Node 使用满足版本的发行版/官方安装：
 
 ```bash
 sudo dnf install -y java-17-openjdk-headless curl
@@ -126,40 +191,42 @@ java --version
 node --version
 ```
 
-Rocky10可用发行版Java21。Node至少18.17，推荐22；使用发行版/官方安装方式，不修改系统Python，本版运行不依赖Python。
+Rocky10可用Java21。不要修改系统Python。两个 Xshell/VS Code Remote终端分别执行（同一虚拟机可做双进程验证）：
 
-Xshell或VS Code远程终端：
+```bash
+cd /home/wheellinux/DataCompress_System
+bash start-receiver.sh
+```
+
+另一终端：
 
 ```bash
 cd /home/wheellinux/DataCompress_System
 bash start-system.sh
 ```
 
-Windows PowerShell保持SSH隧道：
+两个角色可在同一目录同时启动；启动日志分别在 `runtime/logs/sender` 和 `runtime/logs/receiver`，业务离线文件按角色与UUID分开保存。
+
+Windows PowerShell 建网页隧道（现有 NAT SSH 2222→22）：
 
 ```powershell
-ssh -p 2222 -N -L 18080:127.0.0.1:18080 wheellinux@127.0.0.1
+ssh -p 2222 -N -L 18080:127.0.0.1:18080 -L 18090:127.0.0.1:18090 wheellinux@127.0.0.1
 ```
 
-Windows浏览器访问 http://127.0.0.1:18080/wheel 。抓包模式的源回放、压缩、UDP19020/19021收发都在Rocky本机完成，SSH只转发网页，抓包模式无需USB直通、ESP32或额外UDP NAT规则；实物模式的UDP入口按第2节配置。
+Windows浏览器打开发送18080/wheel、接收18090/wheel-receiver。两角色同在Rocky时外部目的地填127.0.0.1:19031。若服务在不同电脑/虚拟机，填接收方可达IPv4。
 
-Windows本地系统与Rocky不要同时占Windows18080；若本地端口已用，改`-L 28080:127.0.0.1:18080`，浏览器访问28080。
+SSH网页隧道不转发UDP。独立接收进程在VirtualBox NAT后时，需要 UDP 19031 从主机实际网卡IP映射到Rocky:19031；实物输入在Rocky时，还需UDP8008映射。只对实际使用的端口配置Windows/活动firewalld zone放行。桥接网络也可，但校园网隔离仍可能阻止互通。Windows本机18080/18090已占用时改SSH本地映射端口，浏览器跟随本地端口修改。
 
-## 7. 常见启动问题
+## 8. 日常问题和验证
 
-- 网页打不开：先看启动窗口是否打印Ready；查看runtime/logs。端口为18080，不是上一版9030，也不是API18082。
-- 旧系统已运行：退出自己以前的18080/18082实例再启动，不随意结束其他程序。
-- Java版本过旧：用java --version确认PATH中的实际版本；需要17以上。Python的f-string问题不会影响本版Java/Node启动。
-- 缺少runtime JAR或frontend/dist：下载并完整解压“完整运行包”；只下载GitHub源码需要自行构建。
-- 只有页面没数据：点击“开始实时传输”，检查源发送、输入接收、UDP发/收四个计数和错误提示。
-- 回放完成后状态变陈旧：数据源已经结束，最后一包仍保留；重新开始或勾选循环回放。
+- 页面打不开：先确认对应 BAT 打印 Ready；发送18080、接收18090，不是旧9030。看对应目录 runtime/logs。
+- 发送有计数、接收无计数：检查是否勾选独立接收、目标实际IP/19031、接收BAT仍在运行及UDP规则。发送端应最终出现未确认/重试/失败，不能只凭send成功判断收到了。
+- 参数表有零：看原始status；录包中轮速/PID/Rc就是零。陈旧或无效另有质量标识。
+- 历史文件不在接收电脑：两个角色各写各的本地目录，发送电脑不会替接收电脑伪造一份接收文件。
+- 流任务报错：停止/等待失败收束，下载已保存源记录，修复后在动量轮页重新开始。
+- Java/Node缺失或旧版：检查PATH实际版本。完整版无需Python，旧f-string报错不适用。
+- 缺少JAR或dist：应完整解压发布ZIP；单独GitHub源码需要构建。
 
-源码构建：在backend执行mvn test/package，在frontend执行npm ci和npm run build。完整发布包已构建；重新打包用tools/package-release.py，需Python3.10以上，仅开发打包时使用。原始资源在backend/src/main/resources/wheel-capture中。
+源码构建：backend中 `mvn test package`，frontend中 `npm ci`、`npm run build`；bridge运行依赖使用 `npm ci --omit=dev`。打包工具 `tools/package-release.py` 使用 Python3.10+。原始PCAP与JSONL在 `backend/src/main/resources/wheel-capture`。
 
-## 8. 限制与验证
-
-UDP没有确认/重传，sendto成功不代表外部接收方收到。大包在1500 MTU网络上可能IP分片，NONE尤其大；此版没有应用层分片或公网可靠传输保证。单报上限60000B、解压262144B、每窗最多256帧，超限会明确记错。CRC32检错，不认证身份。系统长暂停后跳过过期调度，不突发补发多个窗口；因此不是硬实时。
-
-开始新一轮传输会重置当前会话计数；内存仅保留600帧曲线、30包元数据、最新一包完整JSON。结果以实时UDP和网页展示为主，不要求导出文件。验证脚本中的文件仅保存验收证据。
-
-本机Linux完成后端测试、前端构建、原页面浏览器测试与真实UDP收发。Windows BAT/PowerShell和VirtualBox组合还需现场执行；无需接实物即可完成全部操作。详见replay-tests/evidence中的验证报告。
+验证报告见 `replay-tests/evidence/统一链路验证报告.md`，包括两独立Java进程、完整4546帧、五种手动算法与自动策略、三个分析页面同任务、双端CSV/JSONL逐字段校验、独立接收页面及离线下载。Windows BAT、真实两台电脑网络和动量轮实物仍需现场验证，不用本机软件测试替代。

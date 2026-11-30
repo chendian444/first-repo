@@ -32,7 +32,7 @@ public record TransferTaskView(
         List<StrategyAdjustment> adjustments,
         List<ChunkMetric> chunks) {
     public TransferTaskView {
-        packageKind = "FOLDER".equalsIgnoreCase(packageKind) ? "FOLDER" : "FILE";
+        packageKind = "STREAM".equals(packageKind) ? "STREAM" : "FOLDER".equalsIgnoreCase(packageKind) ? "FOLDER" : "FILE";
         itemCount = Math.max(1, itemCount);
         networkCurve = networkCurve == null ? List.of() : List.copyOf(networkCurve);
         adjustments = adjustments == null ? List.of() : List.copyOf(adjustments);

@@ -1,0 +1,11 @@
+{
+  "taskId": "bc48888a-1a8d-45cc-b020-957c71a60f6c",
+  "sourceFrames": 1049,
+  "receiverFrames": 1049,
+  "phase": "STOPPED",
+  "fromFreshExtractedRelease": true,
+  "bothLinuxLaunchScriptsReady": true,
+  "roleLogsSeparate": true,
+  "separateReceiver": true,
+  "browserUIAndDownloadVerified": true
+}

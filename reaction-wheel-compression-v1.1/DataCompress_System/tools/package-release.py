@@ -2,7 +2,7 @@
 import argparse,hashlib,json,zipfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,default=ROOT.parents[1]/'deliverables/data-compress-wheel-realtime-v2.0.zip');a=p.parse_args()
+p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,default=ROOT.parents[1]/'deliverables/data-compress-wheel-unified-v2.1.zip');a=p.parse_args()
 jar=ROOT/'backend/target/data-compress-control-system-v5-5.0.0.jar'
 if not jar.exists() or not (ROOT/'frontend/dist/index.html').exists():raise SystemExit('Build backend JAR and frontend dist first')
 paths={}
@@ -11,7 +11,7 @@ for dirname in ('backend/src','backend/sample-data','frontend/src','frontend/pub
  if not base.exists():continue
  for f in base.rglob('*'):
   if f.is_file() and '__pycache__' not in f.parts and f.suffix!='.pyc':paths[f.relative_to(ROOT).as_posix()]=f
-for filename in ('backend/pom.xml','backend/settings-example.xml','frontend/package.json','frontend/package-lock.json','frontend/index.html','frontend/tsconfig.json','frontend/tsconfig.app.json','frontend/tsconfig.node.json','frontend/vite.config.ts','bridge/package.json','bridge/package-lock.json','start-system.bat','start-system.ps1','start-system.sh','README-实时遥测操作步骤.md'):
+for filename in ('backend/pom.xml','backend/settings-example.xml','frontend/package.json','frontend/package-lock.json','frontend/index.html','frontend/tsconfig.json','frontend/tsconfig.app.json','frontend/tsconfig.node.json','frontend/vite.config.ts','bridge/package.json','bridge/package-lock.json','start-system.bat','start-system.ps1','start-system.sh','start-receiver.bat','start-receiver.sh','README-实时遥测操作步骤.md'):
  f=ROOT/filename
  if f.exists():paths[filename]=f
 paths['runtime/wheel-replay-system.jar']=jar

@@ -5,6 +5,7 @@ import StrategyAnalysisView from '@/views/StrategyAnalysisView.vue'
 import EffectDisplayView from '@/views/EffectDisplayView.vue'
 import ReceiverDisplayView from '@/views/ReceiverDisplayView.vue'
 import WheelTelemetryView from '@/views/WheelTelemetryView.vue'
+import WheelReceiverView from '@/views/WheelReceiverView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -20,6 +21,7 @@ const router = createRouter({
         { path: 'wheel', name: 'wheel', component: WheelTelemetryView }
       ]
     },
+    {path:'/wheel-receiver',name:'wheel-receiver',component:WheelReceiverView},
     {
       path: '/receiver',
       name: 'receiver',

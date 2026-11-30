@@ -1,10 +1,12 @@
-## 原数据压缩传输系统 · 实时动量轮遥测 v2.0
+## 原数据压缩传输系统 · 动量轮统一链路 v2.1
 
-2026-11-30：直接集成原Java/Vue系统的/wheel页面，支持实物原生UDP状态和抓包替代回放，共用算法/等级选择、1Hz压缩UDP、接收解压与实时参数表。运行包已含JAR、前端及依赖，无需Python即可运行。
+2026-11-30：动量轮一秒窗口进入原传输优先级队列、画像与策略服务，三个分析页面使用同一个任务。新增自动离线CSV/JSONL/压缩记录、实时打印、独立接收端页面及滚动条。保留实物UDP和抓包替代入口，接收端校验落盘后返回SHA-256确认。
 
-- [完整系统下载](deliverables/data-compress-wheel-realtime-v2.0.zip)
+- [v2.1完整系统下载](deliverables/data-compress-wheel-unified-v2.1.zip)
 - [Windows / Rocky整体操作步骤](reaction-wheel-compression-v1.1/DataCompress_System/README-实时遥测操作步骤.md)
-- [实时收发验证](reaction-wheel-compression-v1.1/DataCompress_System/replay-tests/evidence/验证报告.md)
+- [统一链路与离线输出验证](reaction-wheel-compression-v1.1/DataCompress_System/replay-tests/evidence/统一链路验证报告.md)
+
+发送端运行 `start-system.bat` 打开 `18080/wheel`；接收电脑运行 `start-receiver.bat` 打开 `18090/wheel-receiver`。在发送页勾选独立接收并填接收机实际IP:19031。运行包包含JAR、前端和桥接依赖，无需Python。
 
 ## 基于动量轮的 Linux 数据采集与信号分析系统
 

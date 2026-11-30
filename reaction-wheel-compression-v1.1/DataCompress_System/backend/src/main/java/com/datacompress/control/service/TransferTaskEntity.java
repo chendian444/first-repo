@@ -14,13 +14,19 @@ final class TransferTaskEntity implements Comparable<TransferTaskEntity> {
     final String sourceId;
     final String businessScene;
     volatile byte[] data;
-    final long originalBytes;
+    volatile long originalBytes;
     final RecognitionResult recognition;
     final PriorityDecision priority;
-    final String mode;
+    volatile String mode;
     final String manualAlgorithm;
     final Integer manualLevel;
     final long queuedAt = System.currentTimeMillis();
+
+    RealtimeTaskState realtimeState;
+    RealtimeTransport realtimeTransport;
+    java.util.concurrent.CompletableFuture<Map<String,Object>> realtimeCompletion;
+    int realtimeSampleCount;
+    long realtimeSequence;
 
     volatile TaskState state = TaskState.QUEUED;
     volatile CompressionDecision decision;
@@ -52,7 +58,7 @@ final class TransferTaskEntity implements Comparable<TransferTaskEntity> {
                        String mode, String manualAlgorithm, Integer manualLevel) {
         this.id = id;
         this.fileName = fileName;
-        this.packageKind = "FOLDER".equalsIgnoreCase(packageKind) ? "FOLDER" : "FILE";
+        this.packageKind = "STREAM".equals(packageKind) ? "STREAM" : "FOLDER".equalsIgnoreCase(packageKind) ? "FOLDER" : "FILE";
         this.itemCount = Math.max(1, itemCount);
         this.sourceId = sourceId;
         this.businessScene = businessScene;
@@ -69,7 +75,7 @@ final class TransferTaskEntity implements Comparable<TransferTaskEntity> {
         List<NetworkCurvePoint> curveSnapshot = snapshot(curve);
         List<StrategyAdjustment> adjustmentSnapshot = snapshot(adjustments);
         List<ChunkMetric> chunkSnapshot = snapshot(chunks);
-        double progress = originalBytes == 0 ? 100 :
+        double progress = "STREAM".equals(packageKind) ? (state == TaskState.COMPLETED ? 100 : originalBytes==0?0:Math.min(99.9,realtimeState.processedBytes*100.0/originalBytes)) : originalBytes == 0 ? 100 :
                 Math.min(100, chunkSnapshot.stream().mapToLong(ChunkMetric::originalBytes).sum()
                         * 100.0 / originalBytes);
         return new TransferTaskView(id, fileName, packageKind, itemCount, sourceId, businessScene, originalBytes,

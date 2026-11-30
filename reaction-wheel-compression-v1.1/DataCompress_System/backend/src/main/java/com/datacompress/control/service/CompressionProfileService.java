@@ -37,6 +37,15 @@ public class CompressionProfileService {
                                          String manualAlgorithm, Integer manualLevel) {
         byte[] sample = representativeSample(data);
         List<Candidate> candidates = candidates(recognition, priority, mode, manualAlgorithm, manualLevel, data.length);
+        return measure(sample,candidates);
+    }
+
+    public List<AlgorithmProfile> profileRealtime(byte[] data,String mode,String manualAlgorithm,Integer level) {
+        List<Candidate> candidates="MANUAL".equals(mode)?List.of(new Candidate(manualAlgorithm,level)):List.of(new Candidate("NONE",0),new Candidate("DEFLATE",1),new Candidate("DEFLATE",6),new Candidate("GZIP",1),new Candidate("GZIP",6),new Candidate("BZIP2",3),new Candidate("LZMA",1));
+        return measure(representativeSample(data),candidates);
+    }
+
+    private List<AlgorithmProfile> measure(byte[] sample,List<Candidate> candidates) {
         List<AlgorithmProfile> result = new ArrayList<>();
 
         for (Candidate candidate : candidates) {

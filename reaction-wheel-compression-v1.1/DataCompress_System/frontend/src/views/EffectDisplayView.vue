@@ -73,7 +73,7 @@ onBeforeUnmount(stopPolling)
       <div class="evaluation-steps"><span><i>1</i>配置文件与压缩策略</span><b>→</b><span><i>2</i>启动传输与网络状态监测</span><b>→</b><span><i>3</i>完成后生成时延与收益评估</span></div>
     </section>
 
-    <div v-else class="effect-layout">
+    <div v-else class="effect-layout"><p v-if="data.realtime" class="stream-note" style="grid-column:1/-1">同一实时任务 {{data.taskId}} · 本页仅展示实际窗口统计，未进行未压缩时延对照。</p>
       <div class="effect-analysis-shell">
         <section class="panel delay-panel">
           <PanelTitle title="文件与时延对比" icon="▣" />
@@ -84,12 +84,12 @@ onBeforeUnmount(stopPolling)
           </div>
           <div class="donut-compare">
             <div class="donut-area">
-              <h3>压缩前（原始数据）时延构成</h3>
+              <h3>{{data.realtime?'发送端实测：排队与压缩':'压缩前（原始数据）时延构成'}}</h3>
               <DonutChart :data="data.beforeDelay || []" :height="292" />
             </div>
             <div class="compare-arrow"><span>➜</span><span>➜</span><span>➜</span></div>
             <div class="donut-area">
-              <h3>压缩后（使用策略）时延构成</h3>
+              <h3>{{data.realtime?'接收确认实测：投递与解压':'压缩后（使用策略）时延构成'}}</h3>
               <DonutChart :data="data.afterDelay || []" :height="292" />
             </div>
           </div>

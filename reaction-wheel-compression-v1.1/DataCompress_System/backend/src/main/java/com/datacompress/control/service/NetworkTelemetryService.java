@@ -19,6 +19,8 @@ public class NetworkTelemetryService {
     private final double minimumFallbackRateKbps;
     private final AtomicLong tick = new AtomicLong();
     private volatile boolean simulationEnabled;
+    private volatile NetworkSample udpSample;
+    private volatile long udpReceivedAt;
     private volatile NetworkSample externalSample;
     private volatile long externalReceivedAt;
     private volatile long lastMeasurementAt;
@@ -51,6 +53,8 @@ public class NetworkTelemetryService {
             value = externalSample;
             lastMeasurementAt = externalReceivedAt;
             activeSource = "EXTERNAL_TELEMETRY";
+        } else if(udpSample!=null && System.currentTimeMillis()-udpReceivedAt<3000){
+            value=udpSample;lastMeasurementAt=udpReceivedAt;activeSource="INTERNAL_UDP_RECEIPT";
         } else if (simulationEnabled) {
             value = simulated(tick.incrementAndGet());
             markMeasured("SIMULATION");
@@ -61,6 +65,20 @@ public class NetworkTelemetryService {
         append(value);
     }
 
+    public synchronized void beginRealtime(){
+        if("SIMULATION".equals(activeSource)||"INTERNAL_IDLE".equals(activeSource))history.clear();
+        simulationEnabled=false;
+        if(udpSample==null){append(realtimeCurrent());markMeasured("UDP_BOOTSTRAP_ESTIMATE");}
+    }
+    public NetworkSample realtimeCurrent(){
+        if(udpSample!=null && System.currentTimeMillis()-udpReceivedAt<3000)return udpSample;
+        return new NetworkSample(Instant.now(),32,1,0,0,0,ConnectionState.CONNECTED,NetworkQuality.RECOVERING,0,0,0,0,false);
+    }
+    public synchronized NetworkSample recordUdpReceipt(double rate,double delay,long queued,int cached){
+        double jitter=udpSample==null?0:Math.abs(delay-udpSample.rttMillis());
+        udpSample=new NetworkSample(Instant.now(),Math.max(.001,rate),Math.max(.001,delay),jitter,0,0,ConnectionState.CONNECTED,NetworkQuality.GOOD,queued,cached,0,0,true);
+        udpReceivedAt=System.currentTimeMillis();markMeasured("INTERNAL_UDP_RECEIPT");append(udpSample);return udpSample;
+    }
     public NetworkSample current() {
         NetworkSample sample = history.peekLast();
         return sample == null ? idleSample() : sample;

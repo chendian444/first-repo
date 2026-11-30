@@ -65,6 +65,17 @@ public class SharedCompressionHistoryService {
         restoredArchives.put(view.id(), restored);
     }
 
+    public void saveRealtime(TransferTaskView view,Map<String,Object> stats)throws IOException {
+        Path dir=historyRoot.resolve(safeId(view.id()));Files.createDirectories(dir);
+        objectMapper.writerWithDefaultPrettyPrinter().writeValue(dir.resolve("task.json").toFile(),view);
+        objectMapper.writerWithDefaultPrettyPrinter().writeValue(dir.resolve("stream-stats.json").toFile(),stats);views.put(view.id(),view);
+    }
+    public Map<String,Object> realtimeDetails(String id) {
+        Path p=historyRoot.resolve(safeId(id)).resolve("stream-stats.json");
+        if(!Files.exists(p))return Map.of();
+        try{return objectMapper.readValue(p.toFile(),new com.fasterxml.jackson.core.type.TypeReference<Map<String,Object>>(){});}catch(IOException e){throw new IllegalStateException("读取实时统计失败",e);}
+    }
+
     public List<TransferTaskView> list() {
         return new ArrayList<>(views.values()).stream()
                 .sorted(Comparator.comparingLong(TransferTaskView::queuedAtMillis).reversed())

@@ -369,7 +369,8 @@ onBeforeUnmount(() => {
     <div v-if="data && options" class="transmission-layout">
       <div v-if="message" class="toast-message" :class="{ error: messageError }" role="status">{{ message }}</div>
 
-      <section class="panel sender-panel">
+      <section v-if="data.realtime" class="panel sender-panel"><h2>动量轮实时流任务</h2><p>任务 {{data.task.id}}</p><p>{{data.task.message}}</p><RouterLink to="/wheel">前往动量轮页面配置数据源、策略及离线记录</RouterLink></section>
+      <section v-if="!data.realtime" class="panel sender-panel">
         <PanelTitle title="发送端配置" />
         <div class="task-form-head">
           <span>传输任务配置</span>

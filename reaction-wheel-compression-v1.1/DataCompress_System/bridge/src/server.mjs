@@ -1,3 +1,4 @@
+import { streamTransmission, streamStrategy, streamEffect } from './stream-dashboards.mjs'
 import http from 'node:http'
 import https from 'node:https'
 import { spawn } from 'node:child_process'
@@ -2685,7 +2686,7 @@ export class IntegrationBridge {
   normalizeTransferTasks(tasks = []) {
     return (Array.isArray(tasks) ? tasks : []).map((task, index) => {
       const itemCount = Math.max(1, Number(task?.itemCount) || 1)
-      const packageKind = String(task?.packageKind || (itemCount > 1 ? 'FOLDER' : 'FILE')).toUpperCase() === 'FOLDER' ? 'FOLDER' : 'FILE'
+      const packageKind = task?.packageKind==='STREAM'?'STREAM':String(task?.packageKind || (itemCount > 1 ? 'FOLDER' : 'FILE')).toUpperCase() === 'FOLDER' ? 'FOLDER' : 'FILE'
       const progressPercent = clamp(Number(task?.progressPercent ?? (task?.state === 'COMPLETED' ? 100 : 0)), 0, 100)
       return {
         ...task,
@@ -3613,6 +3614,7 @@ export class IntegrationBridge {
     if (!skipReceiverRefresh) await this.refreshReceiverLink()
     const context = await this.baseContext()
     const { task, network, dashboard, source, summary } = context
+    if(task?.packageKind==='STREAM')return streamTransmission(context,await this.backend(`/api/tasks/${encodeURIComponent(task.id)}/stream`))
     const mapped = mapTaskState(task?.state)
     const active = mapped.state === 'RUNNING'
     const completed = mapped.state === 'COMPLETED'
@@ -3767,6 +3769,7 @@ export class IntegrationBridge {
   async strategyDashboard() {
     const context = await this.baseContext({ history: true, forecast: true })
     const { task, summary, networkHistory, networkForecast } = context
+    if(task?.packageKind==='STREAM')return streamStrategy(context,await this.backend(`/api/tasks/${encodeURIComponent(task.id)}/stream`))
     const decision = task?.currentDecision
     const actualTotalMillis = Number(task?.totalCompressionMillis || 0) + Number(task?.totalTransferMillis || 0) + Number(task?.totalDecompressionMillis || 0)
     const baseSeconds = Math.max(0.1, (actualTotalMillis || Number(decision?.estimatedTotalMillis) || 1000) / 1000)
@@ -3952,6 +3955,7 @@ export class IntegrationBridge {
       context = await this.baseContext()
     }
     const { task, summary, source } = context
+    if(task?.packageKind==='STREAM')return streamEffect(context,await this.backend(`/api/tasks/${encodeURIComponent(task.id)}/stream`))
     if (task?.state !== 'COMPLETED' || !this.remoteDeliveryFinishedForTask(task)) {
       return {
         hasEvaluation: false,
@@ -4470,6 +4474,9 @@ export function createRequestHandler(bridge = new IntegrationBridge()) {
             : {})
         }
         return
+      }
+      if(request.method==='POST' && url.pathname==='/api/wheel/replay/start'){
+        const started=await bridge.backend('/api/wheel/replay/start',{method:'POST'});bridge.currentTaskId=started.transferTaskId||started.runId;sendJson(response,started);return
       }
       if (url.pathname.startsWith('/api/')) {
         await proxyToBackend(request, response, bridge, url)

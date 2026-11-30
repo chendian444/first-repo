@@ -42,7 +42,7 @@ export interface FileOption {
   type: string
   description: string
   itemCount?: number
-  packageKind?: 'FILE' | 'FOLDER'
+  packageKind?: 'FILE' | 'FOLDER' | 'STREAM'
   preTransmission?: PreTransmissionInfo
 }
 
@@ -135,6 +135,7 @@ export interface TrendPoint {
 }
 
 export interface TransmissionDashboard {
+  realtime?: boolean
   task: TaskSummary
   sender: Record<string, string | number>
   receiver: {
@@ -171,8 +172,9 @@ export interface TransmissionDashboard {
 }
 
 export interface StrategyDashboard {
+  realtime?: boolean
   task: TaskSummary
-  compressionCurve: { ratio: number[]; totalTime: number[]; recommended: [number, number]; bestTime: number }
+  compressionCurve: { ratio: number[]; totalTime: number[]; recommended: [number, number]; bestTime: number; labels?: string[]; basis?: string }
   networkForecast: {
     time: string[]
     predicted: number[]
@@ -197,6 +199,7 @@ export interface StrategyDashboard {
 }
 
 export interface EffectDashboard {
+  realtime?: boolean
   hasEvaluation: boolean
   snapshot?: boolean
   taskId?: string
@@ -240,7 +243,7 @@ export interface EffectDashboard {
 export interface TransferTaskItem {
   id: string
   fileName: string
-  packageKind?: 'FILE' | 'FOLDER'
+  packageKind?: 'FILE' | 'FOLDER' | 'STREAM'
   itemCount?: number
   progressPercent: number
   state: string

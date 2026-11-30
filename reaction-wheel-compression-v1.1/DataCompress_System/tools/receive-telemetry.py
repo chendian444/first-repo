@@ -1,5 +1,5 @@
 """Optional live UDP receiver for the original system's telemetry v2. No output files."""
-import argparse,base64,bz2,datetime,json,lzma,socket,zlib
+import argparse,base64,bz2,datetime,json,lzma,socket,zlib,hashlib
 MAX_RAW=262144
 
 def decode(wire):
@@ -24,6 +24,8 @@ def decode(wire):
     if len(raw)!=p['rawBytes'] or len(raw)>MAX_RAW or f'{zlib.crc32(raw)&0xffffffff:08x}'!=p['crc32']:raise ValueError('raw length/CRC')
     body=json.loads(raw)
     if body['runId']!=p['runId'] or len(body['frames'])!=p['sampleCount']:raise ValueError('window metadata')
+    p["_computedSha256"]=hashlib.sha256(raw).hexdigest()
+    if p.get("sha256")!=p["_computedSha256"]:raise ValueError("SHA256 mismatch")
     return p,body['frames']
 
 def main():
@@ -36,6 +38,8 @@ def main():
                 try:
                     p,frames=decode(wire)
                     print(datetime.datetime.now(datetime.timezone.utc).isoformat(),f'packet={p["packetSeq"]} {p["algorithm"]}/{p["level"]} samples={len(frames)} UDP={len(wire)}B from={source}',flush=True)
+                    ack={'type':'cubli.receipt','runId':p['runId'],'packetSeq':p['packetSeq'],'sha256':p['_computedSha256'],'decompressionMillis':0}
+                    sock.sendto(json.dumps(ack).encode(),source)
                     if frames:print(json.dumps(frames[-1]['status'],ensure_ascii=False),flush=True)
                 except (ValueError,KeyError,TypeError,lzma.LZMAError,EOFError) as e:print('Rejected:',str(e),flush=True)
         except KeyboardInterrupt:pass

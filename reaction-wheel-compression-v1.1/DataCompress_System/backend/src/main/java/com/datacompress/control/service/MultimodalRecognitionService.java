@@ -22,7 +22,9 @@ public class MultimodalRecognitionService {
         String format = ext.isBlank() ? detectMagic(head) : ext.toUpperCase(Locale.ROOT);
         boolean alreadyCompressed = COMPRESSED.contains(ext) || magicCompressed(head);
 
-        if (isDccsPackage(fileName, mime)) {
+        if (mime.equals("application/vnd.cubli.telemetry+json") && "SENSOR".equals(sourceType)) {
+            modality = DataModality.NUMERIC_TIME_SERIES; confidence = 1.0; format = "CUBLI-JSON";
+        } else if (isDccsPackage(fileName, mime)) {
             modality = DataModality.PACKAGE_DATA; confidence = 0.94;
             alreadyCompressed = false;
             format = "DCCPKG";

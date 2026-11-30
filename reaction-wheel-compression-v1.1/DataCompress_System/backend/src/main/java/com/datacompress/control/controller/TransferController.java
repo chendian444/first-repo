@@ -215,6 +215,9 @@ public class TransferController {
                 payload.payload(), source.type(), scene);
     }
 
+    @GetMapping("/tasks/{id}/stream")
+    public Map<String,Object> stream(@PathVariable("id")String id){return tasks.realtimeDetails(id);}
+
     @GetMapping("/algorithms")
     public List<Map<String,Object>> algorithms() {
         return algorithms.all().stream().map(a -> {

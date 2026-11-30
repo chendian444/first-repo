@@ -5,7 +5,10 @@ import com.fasterxml.jackson.databind.node.*;
 import org.junit.jupiter.api.Test;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
+@org.springframework.boot.test.context.SpringBootTest(properties={"wheel.replay.input-port=0","wheel.replay.receive-port=0","app.history.dir=target/test-history","wheel.recording.dir=target/test-recordings"})
 class WheelReplayTest {
+    @org.springframework.beans.factory.annotation.Autowired TransferTaskService transfers;
+    @org.springframework.beans.factory.annotation.Autowired WheelRecordingService recordings;
     final ObjectMapper mapper=new ObjectMapper();
     final AlgorithmRegistry registry=new AlgorithmRegistry(List.of(new DeflateAlgorithm(),new GzipAlgorithm(),new Bzip2Algorithm(),new LzmaAlgorithm(),new NoneAlgorithm()));
     final WheelReplayCodec codec=new WheelReplayCodec(mapper,registry);
@@ -34,19 +37,19 @@ class WheelReplayTest {
         ((ObjectNode)first.get("status")).remove("gx");assertThrows(IllegalArgumentException.class,()->WheelCapture.validate(first.get("status")));
     }
     @Test void actualUdpPacingLiveLevelChangeAndStop()throws Exception{
-        var service=new WheelReplayService(mapper,registry,0,0);service.open();
+        var service=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1");service.open();
         try{
             service.start();Thread.sleep(2200);var first=service.status();assertTrue((long)first.get("decodedFrames")>=30);assertTrue((long)first.get("packetsReceived")>=1);
-            service.configure(new WheelReplayService.Config("GZIP",3,"JSONL","FIXED30",false,false,"127.0.0.1",19022,"REPLAY","0.0.0.0",8008));
+            service.configure(new WheelReplayService.Config("GZIP",3,"JSONL","FIXED30",false,false,"127.0.0.1",19031,"REPLAY","0.0.0.0",8008));
             Thread.sleep(1100);var second=service.status();assertEquals("GZIP",((JsonNode)second.get("lastPacket")).get("algorithm").asText());assertEquals(3,((JsonNode)second.get("lastPacket")).get("level").asInt());
-            service.stop();Thread.sleep(1100);var end=service.status();assertEquals("STOPPED",end.get("phase"));assertEquals(end.get("inputAccepted"),end.get("decodedFrames"));assertEquals(0L,end.get("errors"));
+            service.stop();Thread.sleep(1100);var end=service.status();assertEquals("STOPPED",end.get("phase"));assertEquals(end.get("inputAccepted"),end.get("decodedFrames"));assertEquals(0L,end.get("errors"));assertEquals("STREAM",transfers.get((String)end.get("runId")).packageKind());assertEquals(com.datacompress.control.domain.TaskState.COMPLETED,transfers.get((String)end.get("runId")).state());
         }finally{service.close();}
     }
     @Test void nativeStatusUdpUsesSameCompressionAndHonorsValidity()throws Exception{
         int port;try(var free=new java.net.DatagramSocket(0)){port=free.getLocalPort();}
-        var service=new WheelReplayService(mapper,registry,0,0);service.open();
+        var service=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1");service.open();
         try(var tx=new java.net.DatagramSocket()){
-            service.configure(new WheelReplayService.Config("BZIP2",3,"JSONL","FIXED30",false,false,"127.0.0.1",19022,"LIVE_UDP","127.0.0.1",port));
+            service.configure(new WheelReplayService.Config("BZIP2",3,"JSONL","FIXED30",false,false,"127.0.0.1",19031,"LIVE_UDP","127.0.0.1",port));
             service.start();var rows=WheelCapture.load(mapper,"JSONL");
             for(int i=0;i<30;i++){byte[] b=mapper.writeValueAsBytes(rows.get(i).status());tx.send(new java.net.DatagramPacket(b,b.length,java.net.InetAddress.getLoopbackAddress(),port));}
             Thread.sleep(1200);var first=service.status();assertEquals(30L,first.get("inputAccepted"));assertEquals(30L,first.get("decodedFrames"));assertEquals("BZIP2",((JsonNode)first.get("lastPacket")).path("algorithm").asText());
@@ -55,8 +58,32 @@ class WheelReplayTest {
             ObjectNode invalid=rows.get(29).status().deepCopy();invalid.put("seq",invalid.get("seq").asLong()+1).put("up_ms",invalid.get("up_ms").asLong()+33).put("valid",false).put("age_ms",-1);
             byte[] b=mapper.writeValueAsBytes(invalid);tx.send(new java.net.DatagramPacket(b,b.length,java.net.InetAddress.getLoopbackAddress(),port));Thread.sleep(1100);
             var end=service.status();assertEquals(31L,end.get("decodedFrames"));assertEquals(1L,end.get("sourceDuplicates"));assertEquals(false,end.get("sourceValid"));assertEquals(0L,end.get("errors"));
-            service.stop();
+            service.stop();Thread.sleep(1100);
         }finally{service.close();}
+    }
+
+    @Test void automaticSharedStrategyRemoteAckAndOfflineRecords()throws Exception{
+        var remote=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"receiver","127.0.0.1");remote.open();
+        var sender=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1");sender.open();
+        try{
+            int port=(int)remote.status().get("receivePort");
+            sender.configure(new WheelReplayService.Config("DEFLATE",6,"JSONL","FIXED30",false,true,"127.0.0.1",port,"REPLAY","0.0.0.0",8008,"AUTO"));
+            sender.start();Thread.sleep(2300);String id=(String)sender.status().get("runId");
+            var task=transfers.get(id);assertEquals("STREAM",task.packageKind());assertEquals(com.datacompress.control.domain.DataModality.NUMERIC_TIME_SERIES,task.recognition().modality());assertTrue(task.completedChunks()>0);assertTrue(((List<?>)transfers.realtimeDetails(id).get("profiles")).size()>=5);
+            sender.stop();Thread.sleep(1200);assertEquals(sender.status().get("decodedFrames"),remote.status().get("decodedFrames"));assertEquals(com.datacompress.control.domain.TaskState.COMPLETED,transfers.get(id).state());
+            java.io.ByteArrayOutputStream b=new java.io.ByteArrayOutputStream();recordings.zip("receiver",id,b);assertTrue(b.size()>500);
+            boolean csv=false;try(var z=new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(b.toByteArray()))){java.util.zip.ZipEntry e;while((e=z.getNextEntry())!=null)if(e.getName().equals("telemetry.csv")){String text=new String(z.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);assertTrue(text.lines().count()>30);csv=true;}}
+            assertTrue(csv);
+        }finally{sender.close();remote.close();}
+    }
+
+    @Test void failedReceiptNeverCompletesAndCannotUseFileTaskRetry()throws Exception{
+        String id=UUID.randomUUID().toString();transfers.openRealtimeSession(id,"REPLAY","test","unreachable");
+        byte[] raw=codec.window(id,window());
+        var result=transfers.submitRealtimeWindow(id,0,raw,30,"MANUAL","GZIP",1,(a,b,c,d)->{throw new java.net.SocketTimeoutException("no receiver receipt");});
+        assertThrows(java.util.concurrent.ExecutionException.class,()->result.get(5,java.util.concurrent.TimeUnit.SECONDS));
+        var task=transfers.get(id);assertEquals(com.datacompress.control.domain.TaskState.FAILED,task.state());assertFalse(task.integrityPassed());assertEquals(0,task.completedChunks());assertTrue(task.retryCount()>=3);
+        assertThrows(IllegalArgumentException.class,()->transfers.retry(id));
     }
 
 }
