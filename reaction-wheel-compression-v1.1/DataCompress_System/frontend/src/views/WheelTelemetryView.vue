@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import LineChart from '@/components/LineChart.vue'
+import WheelReplayPanel from '@/components/WheelReplayPanel.vue'
+const replayPage = ref(true)
 
 interface Config { mode: 'AUTO' | 'RAW'; periodMs: number }
 interface Sample {
@@ -94,7 +96,9 @@ onBeforeUnmount(() => { stopped = true; if (timer) clearTimeout(timer) })
 </script>
 
 <template>
-  <section class="wheel-panel">
+  <div class="wheel-mode-tabs"><button :class="{active:replayPage}" @click="replayPage=true">实时UDP遥测</button><button :class="{active:!replayPage}" @click="replayPage=false">原串口遥测</button></div>
+  <WheelReplayPanel v-if="replayPage" />
+  <section v-else class="wheel-panel">
     <header class="wheel-heading">
       <div><h1>动量轮遥测</h1><p>{{ hostCompression ? full ? '26通道原始遥测 → 电脑压缩 → 接收端解压' : '旧协议原始串口 → 电脑压缩 → 接收端解压' : 'AT32F403A → 串口压缩传输 → 上位机解压' }}</p></div>
       <strong :class="['wheel-state', { online: status?.online && !error }]">
@@ -142,5 +146,6 @@ onBeforeUnmount(() => { stopped = true; if (timer) clearTimeout(timer) })
 </template>
 
 <style scoped>
+.wheel-mode-tabs{display:flex;gap:10px;padding:18px 24px 0}.wheel-mode-tabs button{border:1px solid #c8d5e9;border-radius:6px;background:white;color:#536281;padding:10px 16px;cursor:pointer}.wheel-mode-tabs button.active{background:#1769ff;color:white;border-color:#1769ff}
 .wheel-panel{max-width:1500px;margin:auto;padding:24px;color:#183066}.wheel-heading{display:flex;justify-content:space-between;align-items:center;gap:20px}.wheel-heading h1{margin:0;font-size:28px}.wheel-heading p,.wheel-muted{color:#627393;font-size:14px;line-height:1.7}.wheel-state{border-radius:20px;background:#eef1f6;color:#637088;padding:9px 18px;white-space:nowrap}.wheel-state.online{background:#e4f6ee;color:#14734e}.wheel-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:22px 0}.wheel-card,.wheel-metrics article{background:white;border:1px solid #e0e7f2;border-radius:12px;padding:22px;margin-bottom:18px}.wheel-metrics article{margin:0}.wheel-metrics span,.wheel-values span{display:block;color:#627393;font-size:14px}.wheel-metrics b{display:block;font-size:30px;margin-top:10px}.wheel-card h2{font-size:18px;margin:0 0 18px}.wheel-form{display:flex;align-items:end;gap:18px;flex-wrap:wrap}.wheel-form label{font-size:14px;display:grid;gap:9px}.wheel-form input,.wheel-form select{padding:10px;border:1px solid #c8d5e9;border-radius:6px;background:white;color:#183066}.wheel-form button{padding:11px 20px;background:#1769ff;color:white;border:0;border-radius:6px;cursor:pointer}.wheel-form button:disabled{opacity:.5}.wheel-form>span{font-size:14px;padding-bottom:10px}.wheel-error{padding:15px;background:#fff1ef;color:#af3025;overflow-wrap:anywhere}.wheel-empty{padding:55px 20px;text-align:center;color:#627393}.wheel-values{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.wheel-values article{background:#f6f8fc;padding:16px;border-radius:8px}.wheel-values b{display:block;margin-top:9px;font-variant-numeric:tabular-nums}a{color:#1769ff}@media(max-width:900px){.wheel-metrics,.wheel-values{grid-template-columns:repeat(2,1fr)}.wheel-panel{padding:12px}.wheel-heading{align-items:start}}
 </style>

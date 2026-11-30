@@ -1,0 +1,8 @@
+{
+  "completeZIPExtracted": true,
+  "linuxStartScriptReady": true,
+  "builtJarSHA256": "ca0a2593392002a053ea9044954ddb8ab1514ac27781277a37dadab970efbde3",
+  "jarIdenticalToFullCaptureTest": true,
+  "originalWheelPageUIAndNativeUDPInExtractedRelease": "PASS",
+  "windowsNativeScriptExecuted": false
+}

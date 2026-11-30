@@ -1,0 +1,63 @@
+{
+  "originalSystemPage": "/wheel",
+  "originalShellPreserved": true,
+  "inputFilePackets": 4546,
+  "sourceHz": 30,
+  "externalUDPDatagrams": 152,
+  "internalUDPSent": 152,
+  "internalUDPReceived": 152,
+  "decodedFrames": 4546,
+  "all21SourceFieldsExact": true,
+  "canonicalSourceSHA256": "e82a31bd42f16d263801e4c7b6c3d59acc574785d200160fd691607d20817e85",
+  "algorithmsAndLevelsObserved": [
+    [
+      "BZIP2",
+      3
+    ],
+    [
+      "DEFLATE",
+      6
+    ],
+    [
+      "DEFLATE",
+      9
+    ],
+    [
+      "GZIP",
+      1
+    ],
+    [
+      "LZMA",
+      4
+    ],
+    [
+      "NONE",
+      0
+    ]
+  ],
+  "receiveIntervalMsRange": [
+    937.022412999795,
+    1061.3168260024395
+  ],
+  "wireByteRange": [
+    1833,
+    19087
+  ],
+  "sourceCaptureDurationSeconds": 150,
+  "elapsedSeconds": 152.13470774800226,
+  "note": "Fixed30 source takes about151.5s; one-second windows retain all frames; replay only, no hardware",
+  "lastStatus": {
+    "phase": "COMPLETED",
+    "sourceSent": 4546,
+    "inputAccepted": 4546,
+    "decodedFrames": 4546,
+    "packetsSent": 152,
+    "packetsReceived": 152,
+    "externalSent": 152,
+    "errors": 0,
+    "rawBytes": 2125469,
+    "compressedBytes": 365692,
+    "udpBytes": 538965,
+    "sourceBytes": 1109495
+  }
+}

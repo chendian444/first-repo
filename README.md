@@ -1,3 +1,11 @@
+## 原数据压缩传输系统 · 实时动量轮遥测 v2.0
+
+2026-11-30：直接集成原Java/Vue系统的/wheel页面，支持实物原生UDP状态和抓包替代回放，共用算法/等级选择、1Hz压缩UDP、接收解压与实时参数表。运行包已含JAR、前端及依赖，无需Python即可运行。
+
+- [完整系统下载](deliverables/data-compress-wheel-realtime-v2.0.zip)
+- [Windows / Rocky整体操作步骤](reaction-wheel-compression-v1.1/DataCompress_System/README-实时遥测操作步骤.md)
+- [实时收发验证](reaction-wheel-compression-v1.1/DataCompress_System/replay-tests/evidence/验证报告.md)
+
 ## 基于动量轮的 Linux 数据采集与信号分析系统
 
 2026-11-30 新测控终端适配：[Cubli原生status JSON、150秒实录回放、30Hz→1Hz压缩UDP与操作步骤](wheel-linux/debug-udp/README.md) · [v1.1完整下载包](deliverables/cubli-json-udp-30hz-1hz-v1.1.zip)。4546条历史实测状态完整收发验证通过；支持console单向镜像和Windows/Rocky部署。
