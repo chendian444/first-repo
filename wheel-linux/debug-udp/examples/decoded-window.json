@@ -1,0 +1,31 @@
+[
+  {
+    "boot_id": "example-boot",
+    "device_id": "wheel-01",
+    "device_ms": 4100,
+    "origin": "synthetic",
+    "producer_unix_ms": 1796010298974,
+    "schema": "wheel.debug16.v1",
+    "seq": 123,
+    "sequence_origin": "device",
+    "time_origin": "device",
+    "values": {
+      "angle_x": 0.0,
+      "angle_y": 0.0,
+      "controlout_m1": 0.0,
+      "controlout_m2": 0.0,
+      "controlout_m3": 0.0,
+      "gyro_x": 0.0,
+      "gyro_y": 0.0,
+      "gyro_z": 0.0,
+      "rc_x": 0.0,
+      "rc_y": 0.0,
+      "wheel1_iq": 0.0,
+      "wheel1_speed": 0.0,
+      "wheel2_iq": 0.0,
+      "wheel2_speed": 0.0,
+      "wheel3_iq": 0.0,
+      "wheel3_speed": 0.0
+    }
+  }
+]

@@ -1,5 +1,7 @@
 # 基于动量轮的 Linux 数据采集与信号分析系统 v1.0
 
+2026-11-30 新增：[Debug16 JSON→每秒一包压缩UDP模块](debug-udp/README.md)，对应新图示的16通道布局（含三路PID输出）。独立接入，不与旧legacy16/raw26混用；[下载包](../deliverables/debug-json-udp-30hz-1hz-v1.0.zip)。
+
 2026-11-23：旧协议仅5个有效字段时，使用[针对本ZIP的AT32两文件raw26补丁说明](../reaction-wheel-compression-v1.1/firmware-raw26-pack/替换说明.md)。不要把只适用于原始工程的Debug.c覆盖方案混用到本集成工程。
 
 2026-11-23 PC自建热点配置：[ESP32 DHCP更新步骤](docs/PC热点连接与ESP32更新.md)。公开源码需从WiFiCredentials.h.example复制本地头文件并填写密码；旧完整运行包中的固件参考未同步此补丁。

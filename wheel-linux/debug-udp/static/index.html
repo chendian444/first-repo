@@ -1,0 +1,6 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>动量轮 Debug JSON 实时遥测包</title><link rel="stylesheet" href="/style.css"><body><header><span>数据压缩传输系统 / DEBUG TELEMETRY</span><h1>动量轮 · 实时遥测包</h1><p>30Hz 源数据 → 每秒压缩窗口 → UDP Socket → 解压与显示</p></header><main>
+<section class="top"><div id="health">等待数据</div><div id="role"></div><div id="origin"></div><div id="time"></div></section>
+<section><h2>通信与压缩</h2><div id="metrics" class="grid"></div><p id="window"></p><p class="note">发送频率与压缩率分别统计。默认保留一秒窗口内全部样本；表格显示最近一帧。UDP本身不保证送达或重传。</p></section>
+<section><h2>固定遥测包 <small id="device"></small></h2><div class="scroll"><table><thead><tr><th>参数</th><th>实时值</th><th>单位</th><th>Float32小端字节</th></tr></thead><tbody id="values"></tbody></table></div><p class="note">字节列是当前数值的Float32表示；source模式须为图1的Debug16，不能把旧预留布局或raw26按此解释。</p></section>
+<section><h2>窗口内曲线</h2><select id="channel"></select><canvas id="chart" width="1100" height="220"></canvas><p class="note">横轴为接收的样本索引；接收UDP频率约1Hz，曲线仍保留窗口内约30Hz的源采样点。</p></section>
+<section><h2>诊断日志</h2><pre id="events"></pre><button id="download">下载最近解压窗口 JSON</button></section></main><script src="/app.js"></script></body></html>

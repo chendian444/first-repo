@@ -1,0 +1,34 @@
+{
+  "inputFrames": 90,
+  "inputNominalHz": 30,
+  "logicalWindowSeconds": 1,
+  "receivedFrames": 90,
+  "allJSONValuesExact": true,
+  "UDPWindows": 3,
+  "countsPerWindow": [
+    30,
+    30,
+    30
+  ],
+  "datagramBytes": [
+    8190,
+    8194,
+    8158
+  ],
+  "compressedBytes": [
+    5864,
+    5867,
+    5841
+  ],
+  "rawJSONBytes": [
+    21539,
+    21625,
+    21649
+  ],
+  "observedReceiveIntervalsMs": [
+    999.6538920001967,
+    999.9127979999685
+  ],
+  "syntheticInput": true,
+  "hardwareTested": false
+}

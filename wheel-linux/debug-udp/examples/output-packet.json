@@ -1,0 +1,18 @@
+{
+  "codec": "zlib+base64",
+  "compressed_bytes": 240,
+  "crc32": "7a55f590",
+  "device_id": "wheel-01",
+  "mode": "batch",
+  "packet_seq": 0,
+  "payload": "eJx9kOtugzAMhd/FvylKoGoHrzJViAYPIpGE5sJgiHdfuBSxju2fz8lnHzsDFNhyhhkvIIXPCrE+EQoBfOhcoIH0fYC7UnZ5xy4XTY2nyfHMH62rLXz3mRISgNK85NJDppe2QsuZpxqtCsdQZ07ybobpNbkQSqLkLbmeAzCsQpE/R4cF3l1JL2E7RRh8eD6K58qh9HFbyBLvIcvFkd3mtZsuGyCXZY1ZBykJ/ZaL6lfFlLRa1crZTNADLzrw4tUre622sbPo9+JrFZptkC+fyHwtzfjjpzYNYrG3ohck+o3EL0i8Q8bx9t8Xj99QKany",
+  "raw_bytes": 537,
+  "sample_count": 1,
+  "schema": "wheel.debug16.v1",
+  "source_count": 1,
+  "stream_id": "example-relay",
+  "type": "wheel.telemetry",
+  "version": 1,
+  "window_end_unix_ms": 1796000001000,
+  "window_start_unix_ms": 1796000000000
+}

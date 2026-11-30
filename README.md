@@ -1,5 +1,7 @@
 ## 基于动量轮的 Linux 数据采集与信号分析系统
 
+2026-11-30 新增：[Debug16 JSON 30Hz→1Hz压缩UDP遥测](wheel-linux/debug-udp/README.md)。每秒保留全部约30帧，提供压缩发送、解压接收、实时遥测表及可选ESP32状态上行；[独立下载包](deliverables/debug-json-udp-30hz-1hz-v1.0.zip)。本地软件链路通过，真实硬件及既有主控软件协议对接待验收。
+
 2026-11-19：保留上传的ESP32 Wi-Fi遥控，独立串口遥测；新增Linux C采集/协议解析/PC压缩、SQLite续传、离线滤波与频谱。支持旧协议及已有raw26协议，未修改AT32控制固件。
 
 - [源码与整体操作步骤](wheel-linux/README.md)
