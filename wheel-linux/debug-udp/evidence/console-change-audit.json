@@ -1,0 +1,9 @@
+{
+  "originalAppSHA256": "4ee67b5041be977b3f390ada1ed3b6b8b86e9f80dfc0ccdfea612f7690ee7859",
+  "deliveredAppSHA256": "56c774031aa1c565749232e63929bf26b2a911bf694b33fad8ecd58f005b7629",
+  "changedFunctions": [
+    "mon_loop"
+  ],
+  "allOtherFunctionsIdentical": true,
+  "controlSenderAndCommandsUnchanged": true
+}

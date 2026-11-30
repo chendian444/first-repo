@@ -1,0 +1,91 @@
+{
+  "jsonl": {
+    "file": "cubli_raw_20261130_161835.jsonl",
+    "sha256": "c34529ef3988811888a767d6cf6dd6a69f664c2071dfba8185353b5332d4d407",
+    "packets": 4546,
+    "durationSeconds": 150.0,
+    "averageIntervalHz": 30.3,
+    "uniqueSequences": 4546,
+    "missingSequencesInRange": 0,
+    "backwardSequenceTransitions": 13,
+    "nonUnitSequenceTransitions": 36,
+    "payloadBytes": [
+      256,
+      268
+    ],
+    "invalidSourceSamples": 0,
+    "ageMsRange": [
+      0,
+      46
+    ],
+    "seqRange": [
+      22904,
+      27449
+    ],
+    "nonzeroCounts": {
+      "gx": 4545,
+      "gy": 4546,
+      "gz": 4546,
+      "ax": 4545,
+      "ay": 4546,
+      "m1": 0,
+      "m2": 0,
+      "m3": 0,
+      "iq1": 4506,
+      "iq2": 4535,
+      "iq3": 4440,
+      "pid1": 0,
+      "pid2": 0,
+      "pid3": 0,
+      "rcx": 0,
+      "rcy": 0
+    }
+  },
+  "pcap": {
+    "file": "cubli_raw_20261130_161835.pcap",
+    "sha256": "b7b9e324a6c78261fbd99c63409f59647e0d27d4198c41bf3d5f5449bf3ca8bb",
+    "packets": 4546,
+    "durationSeconds": 149.999461,
+    "averageIntervalHz": 30.300108891401614,
+    "uniqueSequences": 4546,
+    "missingSequencesInRange": 0,
+    "backwardSequenceTransitions": 13,
+    "nonUnitSequenceTransitions": 36,
+    "payloadBytes": [
+      256,
+      268
+    ],
+    "invalidSourceSamples": 0,
+    "ageMsRange": [
+      0,
+      46
+    ],
+    "seqRange": [
+      22904,
+      27449
+    ],
+    "nonzeroCounts": {
+      "gx": 4545,
+      "gy": 4546,
+      "gz": 4546,
+      "ax": 4545,
+      "ay": 4546,
+      "m1": 0,
+      "m2": 0,
+      "m3": 0,
+      "iq1": 4506,
+      "iq2": 4535,
+      "iq3": 4440,
+      "pid1": 0,
+      "pid2": 0,
+      "pid3": 0,
+      "rcx": 0,
+      "rcy": 0
+    }
+  },
+  "allPayloadBytesEqual": true,
+  "PCAPMinusJSONLTimestampMsRange": [
+    0.0,
+    0.9980201721191406
+  ]
+}

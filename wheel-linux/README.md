@@ -1,5 +1,7 @@
 # 基于动量轮的 Linux 数据采集与信号分析系统 v1.0
 
+2026-11-30 新版：[Cubli status原生UDP与150秒数据回放说明](debug-udp/README.md)，适配console(4)及type/status短字段、rpm单位、age/valid状态；[v1.1下载包](../deliverables/cubli-json-udp-30hz-1hz-v1.1.zip)。
+
 2026-11-30 新增：[Debug16 JSON→每秒一包压缩UDP模块](debug-udp/README.md)，对应新图示的16通道布局（含三路PID输出）。独立接入，不与旧legacy16/raw26混用；[下载包](../deliverables/debug-json-udp-30hz-1hz-v1.0.zip)。
 
 2026-11-23：旧协议仅5个有效字段时，使用[针对本ZIP的AT32两文件raw26补丁说明](../reaction-wheel-compression-v1.1/firmware-raw26-pack/替换说明.md)。不要把只适用于原始工程的Debug.c覆盖方案混用到本集成工程。

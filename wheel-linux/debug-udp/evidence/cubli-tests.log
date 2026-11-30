@@ -1,0 +1,15 @@
+test_all_capture_fields_lossless_and_window_order (test_cubli.CubliTest.test_all_capture_fields_lossless_and_window_order) ... ok
+test_console_forward_preserves_actual_datagram (test_cubli.CubliTest.test_console_forward_preserves_actual_datagram) ... ok
+test_pcap_and_jsonl_bytes_and_timestamps (test_cubli.CubliTest.test_pcap_and_jsonl_bytes_and_timestamps) ... ok
+test_sequence_wrap_and_restart_inference (test_cubli.CubliTest.test_sequence_wrap_and_restart_inference) ... ok
+test_valid_stale_and_reordered_samples (test_cubli.CubliTest.test_valid_stale_and_reordered_samples) ... ok
+test_actual_udp_30hz_to_1hz_and_http (test_pipeline.PipelineTest.test_actual_udp_30hz_to_1hz_and_http) ... ok
+test_corruption_and_bounded_decompression (test_pipeline.PipelineTest.test_corruption_and_bounded_decompression) ... ok
+test_duplicate_conflict_and_late_packet_do_not_roll_back_latest (test_pipeline.PipelineTest.test_duplicate_conflict_and_late_packet_do_not_roll_back_latest) ... ok
+test_lossless_batch_latest_and_schema (test_pipeline.PipelineTest.test_lossless_batch_latest_and_schema) ... ok
+test_uart66_full_mapping_and_fragmentation (test_pipeline.PipelineTest.test_uart66_full_mapping_and_fragmentation) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 4.385s
+
+OK

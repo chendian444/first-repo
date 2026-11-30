@@ -1,0 +1,7 @@
+0/4546 input, 0 decoded, 0.0s
+900/4546 input, 881 decoded, 29.7s
+1800/4546 input, 1789 decoded, 59.4s
+2700/4546 input, 2698 decoded, 89.1s
+3600/4546 input, 3577 decoded, 118.8s
+4500/4546 input, 4486 decoded, 148.5s
+PASS: {"inputFrames": 4546, "decodedFrames": 4546, "allSourceJSONFieldsExact": true, "udpPackets": 151, "udpByteRange": [906, 4454]}

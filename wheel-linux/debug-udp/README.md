@@ -1,157 +1,183 @@
-# Debug JSON → 1Hz压缩UDP实时遥测模块 v1.0
+# Cubli 30Hz → 1Hz 压缩UDP遥测系统 v1.1
 
-在原动量轮采集/压缩系统旁新增JSON接入、压缩调度和UDP收发模块；不替换已有Java的旧16/raw26解析器，不修改电机控制。图1定义的是新的Debug16布局，具有三路PID输出；本模块用独立schema隔离，不能把旧16预留布局或raw26直接送给此解析器。
+针对2026-11-30上传的console(4)、UDP_JSON字段说明、150秒JSONL/PCAP重新配置。直接接收现有ESP32的`type=status`，无需修改AT32或ESP32固件。原遥控代码保留，在状态接收后增加单向遥测镜像。压缩模块是现有系统旁的新增组件；旧Java/Vue的DCW1接口未替换。
 
-当前按“每秒一包保留该秒全部约30帧”实现，支持显式latest模式（丢弃窗口内旧帧）。图2仅为遥测显示参考，没有提供其UDP协议/软件接口，因此本包提供自己的完整收发协议和表格；不声称现有Open MCT/主控软件可免适配直接解析压缩数据。
+**每秒一包，包含这一秒的全部约30帧。** 这是降低发包频率，再对窗口JSON做zlib无损压缩；不是每30帧只留1帧，也不是固定30倍压缩。遥测表显示最新源序号，下载窗口包含全部样本及原始status字段。
 
-## 链路
+## 1. Windows先回放150秒录包
 
-```text
-图1的AT32状态帧（约30Hz，0x23+16float+sum8）
-  ├─ ESP32接收UART1 RX → JSON UDP9010（可选新上行代码）
-  └─ USB-TTL → source.py serial → JSON UDP9010（可选电脑适配）
-                                      ↓
-主控计算机 service.py relay：JSON校验、去重、本地记录、1秒窗口、zlib压缩
-                                      ↓ 一个UDP JSON逻辑包/秒
-service.py receive：CRC/长度/有界解压/去重 → 实时遥测表、曲线、窗口JSON下载
-```
+1. 将新ZIP完整解压到一个新目录，例如`D:\Cubli-v1.1\debug-udp`。不要直接运行ZIP内部文件。Python需要3.10以上，推荐3.11；`run-python.bat`会自动检查版本并打印实际路径。
+2. 关闭自己上次打开的9030/9031接收和压缩窗口，避免端口占用。
+3. **只双击`start-capture-replay.bat`**，它会依次启动接收器、压缩器、原始录包回放，并等待HTTP服务就绪后打开网页。不要再同时双击旧的三个演示BAT。
+4. 打开 http://127.0.0.1:9030 查看固定遥测包，http://127.0.0.1:9031 查看压缩统计。标为`replay`，数据来自真实采集记录，但当前连接不是在线硬件。
+5. 约150秒后回放结束，服务继续保持，可查看最后一包/下载窗口；数秒后会显示采样陈旧。按Ctrl+C停止本次启动的子程序。
 
-30Hz变1Hz是组包/调度，不是压缩算法。batch模式不抽样，约30帧都在payload里；表格显示窗口最后一帧，曲线和窗口下载包含全部帧。latest模式source_count约30、sample_count=1，必须视为降采样。GUI轮询2Hz不代表UDP发送2Hz。
-
-## 无硬件先跑（Windows或Rocky，Python3.10+）
-
-本模块收发/演示/网页只用Python标准库，无需Java/Node/Flask，也不需要改旧系统页面。原压缩系统可以继续运行。本模块是新增接入与传输组件，启动端口不与旧9001遥控或8080/8082压缩系统冲突。
-
-独立包解压后进入debug-udp目录（仓库中为wheel-linux/debug-udp），三个终端分别运行；Windows也可按顺序双击start-receiver.bat、start-relay.bat、start-demo.bat：
-
-```bash
-# A 接收、解压、显示
-python service.py receive --udp-port 9020 --web-port 9030
-```
-
-```bash
-# B 压缩发送；JSON输入9010，UDP输出9020，1秒调度
-python service.py relay --udp-port 9010 --dest-host 127.0.0.1 --dest-port 9020 --web-port 9031
-```
-
-```bash
-# C 合成源，实际按30Hz发送JSON，持续10秒
-python source.py demo --hz 30 --seconds 10 --host 127.0.0.1 --port 9010
-```
-
-Windows用已确认版本的python/py；Rocky使用现有Python3.11虚拟环境。浏览器查看http://127.0.0.1:9030（接收遥测表）、9031（压缩端）。标为synthetic的演示输入不是实机。按Ctrl+C停止；停止时尾窗只保留源日志，不立即补发短窗口。空窗仍每秒发送sample_count=0，接收端保留最后有效显示并在2.5秒后标陈旧，不填零伪造样本。
-
-### Windows页面打不开且报SyntaxError
-
-如果报错箭头指向service.py中的print(f'...')，说明启动时使用的解释器不能解析f-string（常见为Python2或Python3.5及以前），服务尚未启动。使用Python3.10以上版本；不要只删除f字符来绕过错误。
-
-2026-11-30启动修订：三个BAT改用同目录run-python.bat，优先检查本地.venv，再通过py启动器及PATH寻找符合版本的Python。窗口会打印实际解释器路径和版本；没有合适版本则明确退出，不再直接调用旧python。必须一起更新四个BAT。此处已检查脚本内容，尚未在真实Windows cmd环境执行。
-
-在Windows PowerShell进入解压后的debug-udp目录，运行：
+不需要Flask、Java或Node即可回放和查看网页。若BAT提示没有合适Python，先安装官方Python3.11。PowerShell可手动运行：
 
 ```powershell
+cd D:\Cubli-v1.1\debug-udp
 py -0p
-py -3.11 --version
-py -3.11 .\service.py receive --udp-port 9020 --web-port 9030
+py -3.11 .\start_stack.py replay
 ```
 
-若已安装3.10、3.12等版本，将3.11替换为实际版本；若py不存在或没有合适版本，安装[官方Windows Python3.11](https://www.python.org/downloads/windows/)，安装时启用Python Launcher，再重新打开BAT。无须卸载其他项目用的旧Python。接收端应打印receive: UDP 127.0.0.1:9020; web http://127.0.0.1:9030；保持窗口打开，再访问网页。即使relay/demo未启动，接收端网页也应能访问。重复启动可能出现WinError10048，需先关闭自己之前打开的接收端，勿随意终止其他程序。
+若安装的是3.12等版本，修改版本号。若窗口报`SyntaxError`且指向f-string，是解释器过旧；`py -0p`检查路径。网页是接收端提供的，即使源没有数据也应能打开；出现WinError10048先关闭自己以前启动的同端口程序。不要为此关闭整个防火墙。
 
-若服务是在Rocky运行，Windows的127.0.0.1不指向Rocky；使用后文SSH转发后访问Windows19030。
+## 2. Windows接真实设备，保留新测控终端
 
-源串口已经改为USB下行、硬件此前出现供电故障时，先使用上述模拟验证，不发起立动作；确认硬件修复后再接实机。
+```text
+ESP32现有状态JSON :8889 → Windows console监听 :8008
+                                     ├─ 原监视/录制/遥控终端 :9001
+                                     └─ 单向原文镜像 → 127.0.0.1:9010
+                                                       ↓
+                                    1秒窗口 / 按源序号排序 / zlib+Base64
+                                                       ↓ UDP :9020 @1Hz
+                                    接收解压 → 固定遥测表 :9030
+```
 
-## 图1字段映射
+1. 停止回放模式。确认Windows能收到现有ESP32发到PC的8008端口；使用当前可用Wi-Fi设置。附件中的192.168.0.2/0.9是当时配置，不能直接当作你当前DHCP地址。
+2. 双击`start-live.bat`，仅启动压缩、接收和网页，不回放录包。
+3. 第一次运行配套console时，双击`install-console-deps.bat`安装附件要求的Flask3以上版本。随后双击本包`console\run.bat`，打开 http://127.0.0.1:9001 及原状态监视页面。
+4. **关闭原来占8008的旧console，只运行一个console监听。** 新console监听8008后把status原文复制到9010。relay默认只监听9010，不能同时与console抢8008；SO_REUSEADDR不能保证两边都收到。
+5. ESP32一旦上报status，9031输入计数应增长约30/s，9030约每秒收到一包并显示`hardware`。接收状态不需要点击起立或开始遥控发送。
 
-| 通道 | JSON字段 | 图1来源 |
+本包console相对上传app.py，只新增StatusForwarder导入/实例及mon_loop中的一次调用；控制命令、发送线程、使能逻辑均未改变。环境变量可改镜像目标：
+
+```powershell
+$env:CUBLI_TELEMETRY_HOST="127.0.0.1"
+$env:CUBLI_TELEMETRY_PORT="9010"
+py -3.11 .\console\app.py
+```
+
+设置`CUBLI_TELEMETRY_ENABLE=0`可禁用镜像。镜像使用非阻塞UDP，失败计数保存在`_status_forwarder.errors`，不向电机UART/8888发送控制消息，也不提供重传。主机程序仍可能受系统负载影响，实机控制时序须现场确认。
+
+若保留原console目录：备份后替换本包`console/app.py`并新增同目录`telemetry_forward.py`，原静态页面可保留。用已确认的Python3.11执行app.py。配套run.bat依赖父目录run-python.bat，不要只把这个BAT单独复制到别处。
+
+## 3. 原协议字段、单位及质量
+
+输入每个UDP报文是一条UTF-8 JSON，必须为附件定义的21字段布局，按键读取：
+
+| 原字段 | 遥测字段 | 单位/解释 |
 |---|---|---|
-| 1–3 | gyro_x/y/z | gyro.filter.x/y/z |
-| 4–5 | angle_x/y | gyroAngle.x/y |
-| 6–8 | wheel1/2/3_speed | M1/2/3_Encoder.Speed_filter |
-| 9–11 | wheel1/2/3_iq | M1/2/3_Foc.Iq |
-| 12–14 | controlout_m1/m2/m3 | ControlOut_M1/M2/M3 |
-| 15–16 | rc_x/rc_y | Rc.x_f / Rc.y_f |
+| gx/gy/gz | gyro_x/y/z | °/s，滤波角速度 |
+| ax/ay | angle_x/y | °，融合角；不是线加速度 |
+| m1/m2/m3 | wheel1/2/3_speed | rpm，以新字段文档为准，不沿用旧版°/s |
+| iq1/iq2/iq3 | wheel1/2/3_iq | A，存在静态零偏 |
+| pid1/pid2/pid3 | controlout_m1/m2/m3 | 无量纲控制输出，非期望RPM |
+| rcx/rcy | rc_x/y | 无量纲速度环反馈 |
+| type/seq/up_ms/age_ms/valid | source_status原样保留 | ESP32序号、运行时间、数据新鲜度和有效性 |
 
-PID输出不直接标成电压或RPM；Rc字段按固件定义解释，不据截图自动当轮速。当前例子按gyro°/s、angle°、speed°/s、Iq A显示，真实量纲和电流标定仍以实际固件为准。没有母线电压、保护标志等未记录字段，不照搬图2航天遥测字段。
+`up_ms`是ESP32计时，不是AT32采样时间或UTC。适配器另记`received_unix_ms`为当前PC收包时间。回放时它是回放接收时刻；原始采集UTC仍在captures文件的`t_ms`中，不伪装成当前测量时间。原始66字节UART没有AT32采样序号，不能用ESP32 seq证明所有AT32帧都被采到。
 
-## 输入JSON协议
+`valid=false`以及`age_ms>=200`的状态仍完整存入压缩包，页面不把其中的零当有效测量，曲线留缺口。主机超过2.5秒没有更新也标陈旧。源端age与主机收包间隔分别判断；1Hz窗口固有最多约1秒等待，操作系统不是硬实时。
 
-每个UDP数据报是一条UTF-8 JSON，发到relay的9010端口。完整合法例子见examples/input.json。schema必须为wheel.debug16.v1，values必须恰好含上述16字段，均为有限数值；拒绝NaN/Infinity、错布局、缺字段和错误设备ID。
+不同seq即使16通道全相同也保留；只有同会话同seq且原始status相同才去重，同seq不同内容拒绝。窗口内按seq排序，支持uint32短距离回绕；跨窗迟到样本仍保留在数据中，但不把最新表回滚，最近600点曲线按源seq整理。不无限等待全局乱序，因此窗口按到达时间分配，不能保证跨窗的源seq完全连续。
 
-- device_id默认wheel-01，可用relay --device-id配置。
-- boot_id每次源重启改变；seq是uint32样本序号。重复同boot/seq同内容会忽略，不同内容拒绝；去重仅内存2048项。
-- device_ms只有真实板端时间才填写，否则null。sequence_origin/time_origin明确来源。
-- Python串口适配器生成host_parsed_frame序号，无板端毫秒，不能用它证明UART没丢帧。
-- ESP32状态适配生成gateway_parsed_frame序号，gateway_ms是ESP32计时，不是AT32计时；time_origin=gateway_received。
-- producer_unix_ms为可选源计算机时间，不能在无RTC/NTP的ESP32上凭空生成UTC。
-- origin为hardware/replay/synthetic，是源自报，不是硬件身份认证。
+原协议没有boot_id；本模块生成适配会话ID，并仅在seq和up_ms同时明显归零时推断重启（seq<100，序号下降>100且up_ms下降>5秒，排除计时回绕）。这不是可靠设备重启认证。极端延迟、重启首包丢失或多个设备混发可能误判；目前仅支持一个配置device_id对应一个源，必要时重启relay建立新会话。禁止多个Cubli混发同一个9010端口而假定能自动区分。
 
-## 每秒输出的UDP JSON
+本次4546条记录中m1/m2/m3、pid1/pid2/pid3、rcx/rcy全为0；gx/gy/gz、ax/ay和Iq有变化。系统显示零是源数据事实，不补造轮速。没有母线电压、姿态角Z、Id或保护故障位，不能生成截图中的航天专用参数。
 
-见examples/output-packet.json。主要字段：type=wheel.telemetry、version=1、schema、device_id、stream_id、packet_seq、mode、window_start/end_unix_ms、source_count、sample_count、codec=zlib+base64、raw_bytes、compressed_bytes、crc32、payload。
+## 4. 压缩UDP Socket协议
 
-payload步骤：Base64解码→zlib解压→校验raw_bytes与CRC32→UTF-8 JSON解析，得到schema/device_id/frames。frames中的数值和源序号/时间保留。压缩是对规范化JSON无损编码，不保证保留输入JSON的空白和键顺序；若MCU序列化时已舍入float，电脑压缩不能恢复被舍入的原始位模式。
+输入：`127.0.0.1:9010`，原始`type=status`，无需旧版wheel.debug16.v1包装。
 
-接收端限制单报60000字节、解压后2MB、每窗256帧，防止无限缓存/解压；超过限制不发送，原始已接收JSON留在源日志。每窗总量不能随意加至数千帧。CRC32用于检错，不用于身份认证。
+输出：默认`127.0.0.1:9020`，**每秒一条JSON数据报**。例子见[examples/cubli-output-packet.json](examples/cubli-output-packet.json)。主要字段：
 
-**UDP包大小**：1秒约30帧并不保证小于MTU。本次高精度合成JSON每窗约21.5KB，zlib约5.9KB，含Base64/元数据UDP帧体约8.2KB，会在常见1500 MTU网络上发生IP分片。只适合先在本机/受控局域网验证；校园网/弱网可能丢弃大报文。若接收方要求1200字节上限，需要另定应用层分片/重组协议或换传输方式，不能同时宣称“一秒一个小UDP报且无损包含任意30帧”。本版未实现应用层分片，也未自动截断数据。
+- `type=wheel.telemetry`, `version=1`, `schema=cubli.status.v1`
+- `device_id`, `stream_id`, `packet_seq`, `mode=batch`
+- `window_start_unix_ms`, `window_end_unix_ms`, `source_count`, `sample_count`
+- `codec=zlib+base64`, `raw_bytes`, `compressed_bytes`, `crc32`, `payload`
 
-“载荷节省”比较当前窗规范化JSON与zlib字节数；UDP帧体还包括Base64/元数据。不得把30→1说成压缩率30倍，也不得与原始66字节UART直接比较后声称节省（JSON封装可能比UART原始字节更大）。
+接收过程：Base64解码payload → zlib有界解压 → 校验长度/CRC32 → JSON解析。解压结果是`{schema,device_id,frames:[...]}`；每个frame有16个命名values、原始21字段`source_status`、源seq/up_ms、质量和来源。示例代码：
 
-## 对接已有接收软件
-
-若现有软件只接受普通JSON实时字段，需要一个解压适配器按其字段协议输出；不能把压缩payload直接当参数值显示。请先确认目标IP、UDP端口、大小限制、字段命名、时间格式、字节序和是否要求每秒一帧或完整窗口。图2本身不提供这些信息。
-
-本接收器Web接口：GET /api/status（最新样本/压缩统计/包信息/600点曲线）、GET /api/window（最近完整解压窗口）。可以在自己的前端或Open MCT数据提供器中接这两个接口；原始16个数值也展示Float32小端字节作为调试参考，不能当新控制指令发送。
-
-## 已有ESP32 Wi-Fi程序增加状态JSON上行（可选）
-
-只有图1的PA2→R11→RX1→ESP32 GPIO1线路实际连通，且AT32确实在USART2 TX以921600发此66字节帧时才适用。原固件只有ACK/PONG，不会自动产生状态JSON；GPIO1只在软件配置为RX也不证明硬件已连接。
-
-esp32/ESP32C3_WiFi_RC提供预生成新工程：使用同目录WiFiCredentials.h.example复制为本地WiFiCredentials.h，填自己的热点密码；或将原本地头文件复制进来。密码不包含在公开包。工程在原UDP遥控之后加入Debug16Uplink.h读取钩子，原控制代码未改；独立UDP源8889→目标9010。
-
-默认目标192.168.137.1是Windows PC-Hotspot主机；若relay在其他计算机，修改Debug16Uplink.h的debug16_target。不要把它当ESP32自身的DHCP地址，控制台8888目标仍填ESP32实际IP，两者方向相反。
-
-若现用ESP32工程不同，可生成新副本：
-
-```bash
-python esp32/prepare_uplink.py --source /你的原ESP32C3_WiFi_RC目录 --output /新目录/ESP32C3_WiFi_RC
+```python
+import socket
+from protocol import decode_window
+sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+sock.bind(("127.0.0.1",9020))  # 不要与service.py receive同时占用
+while True:
+    packet,frames=decode_window(sock.recvfrom(65535)[0])
+    print(packet["packet_seq"],packet["sample_count"])
+    for frame in frames:
+        print(frame["source_status"])  # 包含完整原始status字段
 ```
 
-随后在新目录补本地WiFiCredentials.h。Arduino ESP32包2.0.4、ArduinoJson6.x；先完整编译，再按原下载流程上传ESP32。本环境只核对新增include/begin/tick三处钩子和头文件，不含Arduino完整构建/实机验收；RX处理增加工作量，控制时序需单独验证。不要修改AT32 PID、引脚或保护来测试上行。
+JSON数值/字段无损保留，不保证原空格、字段顺序或`0.00`字面小数位；原始UDP字节在随包JSONL的hex和PCAP中保留。`latest`模式会降采样，只在主动配置时使用。空窗每秒发0样本心跳；停止时未完成尾窗留在源日志，不立刻额外发包。
 
-## USB串口状态适配（可选）
+对接另一台主控机：
 
-此适配器只接图1的66字节Debug16，不接raw26，也不接旧16预留布局，无法凭相同0x23帧头自动识别内容版本。不要和旧capture.py同时占同一个端口。串口只读，不发08、不发遥控动作。
-
-```bash
-python -m pip install pyserial==3.5
-python source.py serial --serial-port /dev/ttyUSB0 --baud 230400 --host 127.0.0.1 --port 9010
+```powershell
+py -3.11 .\service.py relay --input-format cubli --origin hardware --udp-port 9010 --dest-host 目标IP --dest-port 目标端口 --web-port 9031
 ```
 
-Windows设备名可改COM6，波特率按接入的实际接口：USART3通常230400；图1USART2状态链路为921600，不要混用。原66字节帧没有时间/序号，sum8不能检出所有损坏，后续CRC32不能修复上游未检出的错误。
+接收端在目标机使用`receive --bind 目标网卡IP --udp-port 目标端口`。`127.0.0.1`只指运行该进程的机器。图中的外部软件没有给出其Socket字段/接口规范，本模块提供同类表格及压缩UDP协议；对方必须按此解压，或另写其专用适配，不能声称已经兼容Open MCT。网页API为GET /api/status和/api/window，可用于数据提供器。
 
-## Windows + Rocky部署
+**传输边界**：实测本次每包906～4454字节，超过常见MTU，可能发生IP分片。此版本没有应用层分片、UDP ACK或重传；校园网/弱网需另行验收。CRC32检错不认证身份。单报上限60000B、解压上限2MB、每窗256帧，超限拒绝发送，已经接收的源数据保留在本地日志。发送成功不代表对端收到。
 
-最简单：把本模块直接放Windows运行relay与receive，ESP32发192.168.137.1:9010；relay启动用 --bind 0.0.0.0 或绑定实际热点网卡地址，Windows防火墙仅放行所需Python/UDP9010与受控网络。网页仍绑定127.0.0.1，不要暴露控制端口。
+## 5. Windows VS Code + VirtualBox Rocky（wheellinux）
 
-若压缩模块必须在Rocky：
+先用第1节在Windows回放，确认Python、网页和数据格式，再迁到Rocky。保持原SSH NAT2222配置。将整个debug-udp目录上传至Rocky，例如`/home/wheellinux/debug-udp`，使用已建好的Python3.11环境：
 
-1. VirtualBox NAT增加UDP转发：主机热点地址192.168.137.1、主机端口9010→Rocky端口9010；只绑127.0.0.1时ESP32无法进入。Rocky firewalld按实际活动zone允许UDP9010。
-2. Rocky relay加 --bind 0.0.0.0，receive仍可127.0.0.1:9020，两者在Rocky本机。
-3. Windows SSH转发网页：ssh -p 2222 -N -L 19030:127.0.0.1:9030 -L 19031:127.0.0.1:9031 wheellinux@127.0.0.1。浏览器访问Windows19030/19031。SSH网页转发不会转发ESP32的UDP。
-4. 若UDP接收程序在另一台主控机，在relay配置 --dest-host 实际IP --dest-port 实际端口，接收机receive加 --bind 对应地址。不要用127.0.0.1指另一台机器。
+```bash
+cd /home/wheellinux/debug-udp
+python3.11 start_stack.py replay --no-browser
+```
 
-Rocky现有Python3.11环境可直接运行，Windows已确认的Python3.10+也可；默认localhost不需校园网互访。不要关闭整个防火墙或SELinux排错。
+Windows PowerShell另开窗口并保持：
 
-## 运行记录与验证
+```powershell
+ssh -p 2222 -N -L 19030:127.0.0.1:9030 -L 19031:127.0.0.1:9031 wheellinux@127.0.0.1
+```
 
-runtime/relay/*-source.jsonl记录所有有效接收源JSON，*-udp.jsonl记录编码后的UDP JSON（发送前保存）；runtime/receive/*-received.jsonl记录合法接收报文。内存曲线600点，不是全程存储；文件未自动轮转，需自行管理空间。日志flush不等于掉电前永久fsync保证。
+Windows浏览器访问http://127.0.0.1:19030及19031。Windows9030与Rocky9030不相同；BAT只能在Windows执行，Rocky执行Python命令。
 
-UDP没有ACK和自动重传；sendto成功不代表对方收到。去重/包序缺口/迟到只提供观测，迟到补回后缺口计数不回减，不能直接当最终网络丢包率。重启stream_id改变，去重表重置。输入9010也是UDP，上游掉包无法从压缩系统凭空恢复；源设备序号可靠时才有条件评估采样缺口。
+实时模式在Windows跑新console、在Rocky压缩时：
 
-测试：python -m unittest discover -s tests -v。evidence包含90帧实际本地UDP收发、数值一致、1Hz窗口/间隔和浏览器证据；均为合成输入，未宣称硬件/现有主控软件对接通过。GPIO、AT32状态函数与ESP32 RX连通性须现场验收。
+1. VirtualBox NAT新增**UDP**规则：主机IP127.0.0.1、主机端口19010 → Rocky端口9010。console也在Windows，所以本规则无需向校园网开放。
+2. 在Rocky两个终端分别运行：
 
-详见[evidence/验证报告.md](evidence/验证报告.md)。在仓库根目录执行python wheel-linux/debug-udp/package.py可重建独立交付包及SHA256校验文件。
+```bash
+python3.11 service.py receive --input-format cubli --udp-port 9020 --web-port 9030
+python3.11 service.py relay --input-format cubli --origin hardware --bind 0.0.0.0 --udp-port 9010 --web-port 9031
+```
 
-窗口内按到达顺序保留，latest指最后到达的一帧，不保证等于源时间最新。源乱序没有自动排序；设备序号回绕/重启须结合boot_id分析。操作系统调度不是硬实时，长暂停后不突发补发所有空窗，需观察实际接收间隔。
+3. Rocky防火墙仅在实际活动zone按需允许9010/udp，不关闭全局防火墙。压缩结果接收器9020和网页9030仍绑定Rocky本机。
+4. Windows PowerShell设置镜像端口后启动新console：
+
+```powershell
+$env:CUBLI_TELEMETRY_HOST="127.0.0.1"
+$env:CUBLI_TELEMETRY_PORT="19010"
+py -3.11 .\console\app.py
+```
+
+5. 保持上述SSH网页隧道，查看Windows19030/19031。SSH的-L网页转发不会转发UDP；UDP走VirtualBox19010规则。本次是Wi-Fi状态上行，无需为此再做CH340直通。
+
+## 6. 录包、日志与验证
+
+`captures/`含本次原始JSONL、PCAP和字段说明；`read_capture()`核对hex/payload/len，支持标准Ethernet/IPv4/UDP的经典PCAP。该PCAP读取器不实现IP分片重组、VLAN或pcapng，遇到不支持布局拒绝。逐包载荷和文件SHA256见[evidence/capture-source-audit.json](evidence/capture-source-audit.json)。
+
+只回放源：
+
+```powershell
+py -3.11 .\replay_capture.py --mode time
+py -3.11 .\replay_capture.py --mode fixed --hz 30
+py -3.11 .\replay_capture.py --file .\captures\cubli_raw_20261130_161835.pcap --mode time
+```
+
+time模式复现150秒原到达时序（平均30.3Hz）；fixed模式每秒30包，同4546帧约151.5秒。真实ESP32频率不由PC强制改写为精确30.000Hz。
+
+日志默认runtime/relay的*-source.jsonl和*-udp.jsonl，runtime/receive的*-received.jsonl；每秒输出JSONL可直接抓取查看Socket消息。日志flush但没有掉电fsync保证，不自动轮转，需管理空间。内存曲线仅600点。同seq去重限2048项，输出流去重限2048包；包缺口计数只是观测，不等于最终丢包率。
+
+验证：
+
+```bash
+python -m unittest discover -s tests -v
+python verify_capture.py --web
+```
+
+第二条会按原时序运行约152秒，并启动9030/9031用于UI检查；需先关闭其他本模块实例。验证结果见[evidence/本次150秒验证报告.md](evidence/本次150秒验证报告.md)，实际151条压缩Socket报文见[evidence/capture-udp-1hz.jsonl](evidence/capture-udp-1hz.jsonl)。软件验证使用你提供的真实历史数据回放，尚未在线连接你的ESP32，也未在本机运行Windows BAT或VirtualBox实机组合。
+
+## 7. 与上一版的关系
+
+旧16字段标准化JSON入口保留：`service.py relay`不加input-format仍是debug16，与旧三个演示BAT配套。新Cubli入口必须加`--input-format cubli`，推荐直接运行新start-live/start-capture-replay。不要同时运行两个模式抢同端口。
+
+旧ESP32上行补丁在esp32中仅作旧版参考，本次**不需要烧录它**；现有固件已产生status JSON。旧方案说明见[README-legacy-debug16.md](README-legacy-debug16.md)。AT32控制、原始固件和先前raw26采集不在本次修改范围。

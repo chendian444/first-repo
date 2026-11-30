@@ -12,11 +12,13 @@ import uuid
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlsplit
-from protocol import CHANNELS,SCHEMA,canonical,validate_frame,encode_window,decode_window
+from protocol import CHANNELS,SCHEMA,CUBLI_SCHEMA,CUBLI_CHANNELS,canonical,validate_frame,encode_window,decode_window
+from cubli import StatusAdapter
 ROOT=Path(__file__).resolve().parent
 
 class State:
-    def __init__(self,role):
+    def __init__(self,role,schema=SCHEMA):
+        self.schema=schema
         self.role=role;self.lock=threading.Lock();self.latest=None;self.latest_at=None;self.packet=None;self.window=[]
         self.counts={'accepted':0,'invalid':0,'duplicate':0,'conflictingSequence':0,'overflow':0,'sent':0,'sendErrors':0,'receivedPackets':0,'latePackets':0,'packetGaps':0,'emptyWindows':0}
         self.events=deque(maxlen=30);self.stopped=threading.Event();self.history=deque(maxlen=600);self.packet_times=deque(maxlen=30)
@@ -24,8 +26,25 @@ class State:
     def snapshot(self):
         with self.lock:
             age=None if self.latest_at is None else time.time()-self.latest_at
-            return dict(role=self.role,schema=SCHEMA,channels=CHANNELS,counts=dict(self.counts),latest=self.latest,
-                        latestAgeSeconds=age,online=age is not None and age<2.5,packet=self.packet,events=list(self.events),history=list(self.history),packetIntervalsMs=[(b-a)*1000 for a,b in zip(self.packet_times,list(self.packet_times)[1:])])
+            quality=self.latest.get('source_status') if self.latest else None
+            fresh=not quality or (quality['valid'] and 0<=quality['age_ms']<200)
+            return dict(role=self.role,schema=self.schema,channels=CUBLI_CHANNELS if self.schema==CUBLI_SCHEMA else CHANNELS,counts=dict(self.counts),latest=self.latest,
+                        latestAgeSeconds=age,sourceQuality=quality,online=age is not None and age<2.5 and fresh,packet=self.packet,events=list(self.events),history=list(self.history),packetIntervalsMs=[(b-a)*1000 for a,b in zip(self.packet_times,list(self.packet_times)[1:])])
+
+    def samples(self,frames):
+        # Caller holds lock. Do not let a late source status roll back the live table.
+        for frame in frames:
+            previous=self.latest
+            newer=not previous or frame['boot_id']!=previous['boot_id'] or frame['schema']!=CUBLI_SCHEMA or 0<((frame['seq']-previous['seq'])&0xffffffff)<2**31
+            if newer:self.latest=frame;self.latest_at=time.time();self.schema=frame['schema']
+            status=frame.get('source_status')
+            self.history.append({'seq':frame['seq'],'boot_id':frame['boot_id'],'device_ms':frame['device_ms'],'values':frame['values'],'valid':not status or (status['valid'] and 0<=status['age_ms']<200)})
+        if frames and frames[0]['schema']==CUBLI_SCHEMA:
+            items=list(self.history);anchors={};groups={}
+            for f in items:
+                if f['boot_id'] not in anchors:anchors[f['boot_id']]=f['seq'];groups[f['boot_id']]=len(groups)
+            items.sort(key=lambda f:(groups[f['boot_id']],((f['seq']-anchors[f['boot_id']]+2**31)%2**32)-2**31))
+            self.history.clear();self.history.extend(items)
 
 class WebHandler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -43,32 +62,34 @@ class WebHandler(BaseHTTPRequestHandler):
         except (BrokenPipeError,ConnectionResetError):pass
 
 class Relay:
-    def __init__(self,bind,input_port,destination,state,runtime,device='wheel-01',mode='batch',period=1):
+    def __init__(self,bind,input_port,destination,state,runtime,device='wheel-01',mode='batch',period=1,input_format='debug16',origin='hardware'):
         self.state=state;self.runtime=Path(runtime);self.runtime.mkdir(parents=True,exist_ok=True)
         self.device=device;self.mode=mode;self.period=period;self.stream=uuid.uuid4().hex
+        self.input_format=input_format;self.adapter=StatusAdapter(device,origin)
+        if input_format=='cubli':self.state.schema=CUBLI_SCHEMA
         self.rx=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);self.rx.bind((bind,input_port));self.port=self.rx.getsockname()[1]
         self.tx=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);self.destination=destination
         self.seen=OrderedDict();self.buffer=[];self.packet_seq=0
         self.source_log=(self.runtime/(self.stream+'-source.jsonl')).open('x',encoding='utf-8')
         self.packet_log=(self.runtime/(self.stream+'-udp.jsonl')).open('x',encoding='utf-8')
     def accept(self,wire):
-        frame=validate_frame(json.loads(wire))
+        obj=json.loads(wire)
+        frame=self.adapter.convert(obj) if self.input_format=='cubli' else validate_frame(obj)
         if frame['device_id']!=self.device:raise ValueError('device_id does not match configured device')
-        key=(frame['boot_id'],frame['seq']);fingerprint=canonical(frame)
+        key=(frame['boot_id'],frame['seq']);fingerprint=canonical(frame['source_status'] if self.input_format=='cubli' else frame)
         with self.state.lock:
             if key in self.seen:
                 if self.seen[key]!=fingerprint:self.state.counts['conflictingSequence']+=1;raise ValueError('sequence reused with different data')
                 self.state.counts['duplicate']+=1;return
             if len(self.buffer)>=256:self.state.counts['overflow']+=1;raise ValueError('window full, max256')
-            self.source_log.write(fingerprint.decode()+'\n');self.source_log.flush()
+            self.source_log.write(canonical(frame).decode()+'\n');self.source_log.flush()
             self.seen[key]=fingerprint
             if len(self.seen)>2048:self.seen.popitem(last=False)
-            self.buffer.append(frame);self.state.counts['accepted']+=1;self.state.latest=frame;self.state.latest_at=time.time()
-            self.state.history.append({'seq':frame['seq'],'device_ms':frame['device_ms'],'values':frame['values']})
+            self.buffer.append(frame);self.state.counts['accepted']+=1;self.state.samples([frame])
     def flush(self,start_ms,end_ms):
         with self.state.lock:frames=self.buffer;self.buffer=[]
         try:
-            wire=encode_window(frames,self.device,self.stream,self.packet_seq,start_ms,end_ms,self.mode)
+            wire=encode_window(frames,self.device,self.stream,self.packet_seq,start_ms,end_ms,self.mode,self.state.schema)
             self.packet_log.write(wire.decode()+'\n');self.packet_log.flush()
             self.tx.sendto(wire,self.destination)
             with self.state.lock:
@@ -125,8 +146,7 @@ class Receiver:
             if not late:
                 self.state.packet=info;self.state.window=frames
                 if frames:
-                    self.state.latest=frames[-1];self.state.latest_at=time.time()
-                    for frame in frames:self.state.history.append({'seq':frame['seq'],'device_ms':frame['device_ms'],'values':frame['values']})
+                    self.state.samples(frames)
                 else:self.state.counts['emptyWindows']+=1
     def run(self):
         try:
@@ -141,8 +161,9 @@ class Receiver:
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('role',choices=['relay','receive']);p.add_argument('--bind',default='127.0.0.1');p.add_argument('--web-bind',default='127.0.0.1');p.add_argument('--web-port',type=int,default=9030)
     p.add_argument('--udp-port',type=int);p.add_argument('--dest-host',default='127.0.0.1');p.add_argument('--dest-port',type=int,default=9020);p.add_argument('--device-id',default='wheel-01');p.add_argument('--mode',choices=['batch','latest'],default='batch');p.add_argument('--runtime',type=Path)
-    a=p.parse_args();state=State(a.role);runtime=a.runtime or ROOT/'runtime'/a.role
-    worker=Relay(a.bind,a.udp_port or 9010,(a.dest_host,a.dest_port),state,runtime,a.device_id,a.mode) if a.role=='relay' else Receiver(a.bind,a.udp_port or 9020,state,runtime)
+    p.add_argument('--input-format',choices=['debug16','cubli'],default='debug16');p.add_argument('--origin',choices=['hardware','replay'],default='hardware')
+    a=p.parse_args();state=State(a.role,CUBLI_SCHEMA if a.input_format=='cubli' else SCHEMA);runtime=a.runtime or ROOT/'runtime'/a.role
+    worker=Relay(a.bind,a.udp_port or 9010,(a.dest_host,a.dest_port),state,runtime,a.device_id,a.mode,input_format=a.input_format,origin=a.origin) if a.role=='relay' else Receiver(a.bind,a.udp_port or 9020,state,runtime)
     web=ThreadingHTTPServer((a.web_bind,a.web_port),WebHandler);web.state=state
     thread=threading.Thread(target=worker.run,daemon=True);thread.start()
     print(f'{a.role}: UDP {a.bind}:{worker.port}; web http://{a.web_bind}:{web.server_port}; runtime {runtime.resolve()}',flush=True)

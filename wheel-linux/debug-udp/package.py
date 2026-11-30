@@ -6,7 +6,7 @@ import zipfile
 
 ROOT=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--output',type=Path,default=ROOT.parents[1]/'deliverables/debug-json-udp-30hz-1hz-v1.0.zip')
+parser.add_argument('--output',type=Path,default=ROOT.parents[1]/'deliverables/cubli-json-udp-30hz-1hz-v1.1.zip')
 args=parser.parse_args()
 target=args.output.resolve()
 if target==ROOT or ROOT in target.parents:

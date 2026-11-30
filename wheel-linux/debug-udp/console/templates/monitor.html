@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cubli 状态监视</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+<style>
+  .chgrid{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+  }
+  @media (max-width:900px){ .chgrid{grid-template-columns:repeat(2,minmax(0,1fr));} }
+  .chcell{
+    border:1px solid var(--line);border-radius:12px;
+    background:rgba(20,28,43,.6);padding:8px 10px;
+  }
+  .chcell .nm{font-size:11px;color:var(--dim);display:flex;justify-content:space-between;}
+  .chcell .val{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px;}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:0 24px 40px;max-width:1400px;margin:0 auto;}
+  @media (max-width:980px){ .charts{grid-template-columns:1fr;} }
+  .chart-box{border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,var(--card),var(--bg2));padding:14px 16px 10px;}
+  .chart-box h3{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--txt);display:flex;justify-content:space-between;}
+  .chart-box h3 span{color:var(--dim);font-weight:400;font-size:11px;}
+  canvas{width:100%;height:170px;display:block;}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin-top:6px;}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;}
+  .kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;}
+  .kv > div{display:flex;justify-content:space-between;border-bottom:1px dashed rgba(34,48,74,.7);padding-bottom:4px;font-size:12px;}
+  .kv span{color:var(--dim);}
+  .kv b{font-weight:600;font-variant-numeric:tabular-nums;word-break:break-all;text-align:right;}
+  .cfg-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:10px 0 14px;}
+  .cfg-row label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--dim);}
+  .cfg-row input{
+    background:var(--bg);border:1px solid var(--line);border-radius:10px;
+    color:var(--txt);padding:8px 10px;font-size:12px;font-family:inherit;
+    min-width:min(420px,60vw);
+  }
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;}
+  .btn:disabled:hover{border-color:var(--line);}
+  .path{font-size:11px;color:var(--dim);word-break:break-all;}
+  a.nav{color:var(--accent);text-decoration:none;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;}
+  a.nav:hover{border-color:var(--accent);}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <h1>Cubli 状态监视</h1>
+    <span class="tag">UDP 8008 · 30Hz</span>
+  </div>
+  <div class="pills">
+    <span class="pill" id="pillLink">LINK —</span>
+    <span class="pill" id="pillHz">0 Hz</span>
+    <span class="pill" id="pillRec">未录制</span>
+    <a class="nav" href="/">← 遥控页</a>
+  </div>
+</header>
+
+<main class="grid">
+
+  <!-- 录制控制 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>数据录制</h2>
+      <div class="head-actions">
+        <button id="btnRecStart" class="btn btn-primary">开始录制</button>
+        <button id="btnRecStop" class="btn">结束录制</button>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <label>保存目录
+        <input id="inDir" type="text" size="46" placeholder="C:\Users\...\Documents\Cubli_log" />
+      </label>
+      <button id="btnRecSave" class="btn">保存目录</button>
+    </div>
+
+    <div class="kv">
+      <div><span>状态</span><b id="kvRecState">未录制</b></div>
+      <div><span>行数</span><b id="kvRecRows">0</b></div>
+      <div><span>时长</span><b id="kvRecTime">0.0 s</b></div>
+      <div><span>接收频率</span><b id="kvHz">0 Hz</b></div>
+    </div>
+    <p class="path" id="kvRecPath">文件：—</p>
+  </section>
+
+  <!-- 链路信息 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>链路</h2>
+      <span class="tag" id="kvAge">age —</span>
+    </div>
+    <div class="kv">
+      <div><span>数据源</span><b id="kvSrc">—</b></div>
+      <div><span>包序号</span><b id="kvSeq">0</b></div>
+      <div><span>STM32 有效</span><b id="kvValid">—</b></div>
+      <div><span>ESP32 运行</span><b id="kvUp">—</b></div>
+      <div><span>累计接收</span><b id="kvRx">0</b></div>
+      <div><span>解析失败</span><b id="kvBad">0</b></div>
+    </div>
+  </section>
+
+  <!-- 16 通道实时值 -->
+  <section class="card" style="grid-column:1/-1;">
+    <div class="card-head">
+      <h2>16 通道实时值</h2>
+      <span class="tag">STM32 1Hz 更新</span>
+    </div>
+    <div class="chgrid" id="chGrid"></div>
+  </section>
+
+</main>
+
+<div class="charts">
+  <div class="chart-box">
+    <h3>角速度 <span>°/s</span></h3>
+    <canvas id="cvGyro"></canvas>
+    <div class="legend"><span><i style="background:#38e1d0"></i>gx</span><span><i style="background:#4b8bff"></i>gy</span><span><i style="background:#f5a524"></i>gz</span></div>
+  </div>
+  <div class="chart-box">
+    <h3>三电机转速 <span>rpm</span></h3>
+    <canvas id="cvRpm"></canvas>
+    <div class="legend"><span><i style="background:#38e1d0"></i>m1</span><span><i style="background:#4b8bff"></i>m2</span><span><i style="background:#f5a524"></i>m3</span></div>
+  </div>
+  <div class="chart-box">
+    <h3>三电机 Iq <span>A</span></h3>
+    <canvas id="cvIq"></canvas>
+    <div class="legend"><span><i style="background:#38e1d0"></i>iq1</span><span><i style="background:#4b8bff"></i>iq2</span><span><i style="background:#f5a524"></i>iq3</span></div>
+  </div>
+  <div class="chart-box">
+    <h3>三路 PID 输出 <span>ControlOut_M1/M2/M3</span></h3>
+    <canvas id="cvPid"></canvas>
+    <div class="legend"><span><i style="background:#38e1d0"></i>pid1</span><span><i style="background:#4b8bff"></i>pid2</span><span><i style="background:#f5a524"></i>pid3</span></div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='monitor.js') }}"></script>
+</body>
+</html>
