@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import PanelTitle from '@/components/PanelTitle.vue'
+import WheelSenderConfig from '@/components/WheelSenderConfig.vue'
 import { dashboardApi } from '@/api/dashboard'
 import type { AlgorithmOption, RabbitMqStatus, TaskOptions, TransmissionDashboard } from '@/types/dashboard'
 
@@ -54,7 +55,8 @@ const startButtonText = computed(() => starting.value ? '启动中...' : (isRunn
 const senderMetricKeys = ['fileName', 'fileSize', 'algorithm', 'priority']
 const senderMetrics = computed(() => senderMetricKeys.flatMap((key) => {
   const value = data.value?.sender?.[key]
-  return value === undefined ? [] : [[key, value] as [string, string | number]]
+  const label = ({ fileName: '数据包', fileSize: '原始大小', algorithm: '压缩算法', priority: '调度优先级' } as Record<string, string>)[key] || key
+  return value === undefined ? [] : [[label, value] as [string, string | number]]
 }))
 
 function packageInfo(files: File[]) {
@@ -347,7 +349,7 @@ async function resetTransfer() {
 
 function displayValue(value: number | string | null, unit = '') {
   if (value === null || value === undefined || value === '') return '—'
-  return `${value}${unit}`
+  return `${typeof value === 'number' ? value.toFixed(2) : value}${unit}`
 }
 
 function routeStep(index: number) {
@@ -369,8 +371,9 @@ onBeforeUnmount(() => {
     <div v-if="data && options" class="transmission-layout">
       <div v-if="message" class="toast-message" :class="{ error: messageError }" role="status">{{ message }}</div>
 
-      <section v-if="data.realtime" class="panel sender-panel"><h2>动量轮实时流任务</h2><p>任务 {{data.task.id}}</p><p>{{data.task.message}}</p><RouterLink to="/wheel">前往动量轮页面配置数据源、策略及离线记录</RouterLink></section>
-      <section v-if="!data.realtime" class="panel sender-panel">
+      <section class="panel sender-panel">
+        <WheelSenderConfig v-if="data.realtime" @file="openFilePicker" @folder="openFolderPicker" />
+        <template v-else>
         <PanelTitle title="发送端配置" />
         <div class="task-form-head">
           <span>传输任务配置</span>
@@ -386,8 +389,6 @@ onBeforeUnmount(() => {
           <div class="file-select-row package-pick-row">
             <button type="button" class="file-pick-button" :disabled="!canEdit" @click="openFilePicker">{{ uploading ? uploadLabel : '选择文件' }}</button>
             <button type="button" class="file-pick-button" :disabled="!canEdit" @click="openFolderPicker">{{ uploading ? uploadLabel : '选择文件夹' }}</button>
-            <input ref="fileInput" class="visually-hidden-file" type="file" @change="handlePackageChange" />
-            <input ref="folderInput" class="visually-hidden-file" type="file" webkitdirectory multiple @change="handlePackageChange" />
           </div>
           <div class="ingress-action-row">
             <button type="button" class="file-pick-button ingress-button" :class="{ active: ingressMode === 'queue' || currentIngressMode === 'queue' }" :disabled="!canEdit" @click="selectIngressMode('queue')">消息队列流式传输</button>
@@ -426,7 +427,6 @@ onBeforeUnmount(() => {
             </select>
             <select v-else disabled><option>系统自动选择最优算法</option></select>
           </label>
-          <p v-if="isManualMode" class="field-help">{{ `${selectedAlgorithm?.compressionRate || '动态'} 压缩率 · ${selectedAlgorithm?.description || ''}` }}</p>
           <div class="form-split">
             <label>
               <span>压缩级别</span>
@@ -456,6 +456,9 @@ onBeforeUnmount(() => {
             <button :disabled="loading || data.task.state === 'IDLE'" @click="resetTransfer">重置</button>
           </div>
         </div>
+        </template>
+        <input ref="fileInput" class="visually-hidden-file" type="file" @change="handlePackageChange" />
+        <input ref="folderInput" class="visually-hidden-file" type="file" webkitdirectory multiple @change="handlePackageChange" />
       </section>
 
       <section class="panel route-panel">
@@ -473,27 +476,27 @@ onBeforeUnmount(() => {
           <div class="route-main-flow">
             <article class="route-step compress" :class="routeStep(0).status">
               <div class="route-step-icon icon-slot has-image"><img src="/route-icons/compress.png" alt="" /></div>
-              <strong>动态压缩处理</strong><span>压缩编码 / 策略控制</span><em :class="routeStep(0).status"><i></i>{{ routeStep(0).text }}</em>
+              <strong>动态压缩处理</strong><em :class="routeStep(0).status"><i></i>{{ routeStep(0).text }}</em>
             </article>
             <div class="route-arrow"></div>
             <article class="route-step sender" :class="routeStep(1).status">
               <div class="route-step-icon icon-slot has-image"><img src="/route-icons/sender.png" alt="" /></div>
-              <strong>分级发送 / 发送端</strong><span>优先级调度 / 分片发送</span><em :class="routeStep(1).status"><i></i>{{ routeStep(1).text }}</em>
+              <strong>分级发送</strong><em :class="routeStep(1).status"><i></i>{{ routeStep(1).text }}</em>
             </article>
             <div class="route-arrow"></div>
             <article class="route-step network" :class="routeStep(2).status">
               <div class="route-step-icon icon-slot has-image"><img src="/route-icons/network.png" alt="" /></div>
-              <strong>传输网络</strong><span>4G / 5G / 专网 /<br />工业以太网</span><em :class="routeStep(2).status"><i></i>{{ routeStep(2).text }}</em>
+              <strong>传输网络</strong><em :class="routeStep(2).status"><i></i>{{ routeStep(2).text }}</em>
             </article>
             <div class="route-arrow"></div>
             <article class="route-step receiver" :class="routeStep(3).status">
               <div class="route-step-icon icon-slot has-image"><img src="/route-icons/receiver.png" alt="" /></div>
-              <strong>接收端</strong><span>接收 / 校验 / 缓存</span><em :class="routeStep(3).status"><i></i>{{ routeStep(3).text }}</em>
+              <strong>接收端</strong><em :class="routeStep(3).status"><i></i>{{ routeStep(3).text }}</em>
             </article>
             <div class="route-arrow"></div>
             <article class="route-step decompress" :class="routeStep(4).status">
               <div class="route-step-icon icon-slot has-image"><img src="/route-icons/decompress.png" alt="" /></div>
-              <strong>解压缩处理</strong><span>解压 / 数据恢复</span><em :class="routeStep(4).status"><i></i>{{ routeStep(4).text }}</em>
+              <strong>解压缩处理</strong><em :class="routeStep(4).status"><i></i>{{ routeStep(4).text }}</em>
             </article>
           </div>
           <div class="route-feedback-loop" aria-hidden="true">
@@ -504,12 +507,12 @@ onBeforeUnmount(() => {
           </div>
           <section class="route-monitor-card">
             <div class="monitor-pulse-icon icon-slot has-image"><img src="/route-icons/monitor.png" alt="" /></div>
-            <div><strong>网络状态监测及预测</strong><span>带宽 / 时延 / 丢包 / 质量</span></div>
+            <div><strong>网络状态监测及预测</strong></div>
           </section>
         </div>
         <div class="link-metric-grid">
           <article v-for="metric in data.route.metrics" :key="metric.label" :class="metric.tone">
-            <span>{{ metric.label }}</span><b>{{ metric.value }}</b><small>{{ metric.note }}</small>
+            <span>{{ metric.label }}</span><b>{{ metric.value }}</b>
           </article>
         </div>
         <div class="progress-section">
@@ -556,12 +559,12 @@ onBeforeUnmount(() => {
 
     <section v-if="data" class="panel monitor-metrics-panel">
       <div class="section-heading">
-        <h2>关键指标 <small>（任务实时）</small></h2>
+        <h2>关键指标 </h2>
         <label>刷新频率：<b>1 秒</b></label>
       </div>
       <div class="monitor-metrics-grid">
         <article v-for="metric in data.keyMetrics" :key="metric.label" class="kpi-card" :class="metric.status || ''">
-          <div><small>{{ metric.label }}</small><strong>{{ metric.value }}</strong><em v-if="metric.note">{{ metric.note }}</em></div>
+          <div><small>{{ metric.label }}</small><strong>{{ metric.value }}</strong></div>
         </article>
       </div>
     </section>

@@ -2,7 +2,7 @@
 import argparse,hashlib,json,zipfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,default=ROOT.parents[1]/'deliverables/data-compress-wheel-unified-v2.1.zip');a=p.parse_args()
+p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,default=ROOT.parents[1]/'deliverables/data-compress-wheel-unified-v2.2.zip');a=p.parse_args()
 jar=ROOT/'backend/target/data-compress-control-system-v5-5.0.0.jar'
 if not jar.exists() or not (ROOT/'frontend/dist/index.html').exists():raise SystemExit('Build backend JAR and frontend dist first')
 paths={}

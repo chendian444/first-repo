@@ -291,7 +291,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
           <option :value="3600000">最近 1 小时</option>
         </select>
       </label>
-      <span>{{ pointSummary }}</span>
+
     </div>
     <div ref="chartWrap" class="network-chart-wrap">
       <canvas ref="canvas" @mousemove="onMouseMove" @mouseleave="onMouseLeave"></canvas>

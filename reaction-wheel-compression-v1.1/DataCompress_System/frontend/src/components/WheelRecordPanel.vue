@@ -1,10 +1,41 @@
 <script setup lang="ts">
-import {computed,nextTick,ref,watch,onMounted,onBeforeUnmount} from 'vue'
-export interface Recording {runId?:string;sourceFrames?:number;receivedFrames?:number;packets?:number;download?:string;events?:{time:string;type:string;message:string}[]}
-const props=defineProps<{recording?:Recording;title:string;role:string}>();const box=ref<HTMLElement>();const auto=ref(true)
-const past=ref<any[]>([]);let timer:ReturnType<typeof setInterval>|undefined;onMounted(()=>{const load=async()=>{try{past.value=await(await fetch(`/api/wheel/replay/recordings/${props.role}`)).json()}catch{}};load();timer=setInterval(load,5000)});onBeforeUnmount(()=>{if(timer)clearInterval(timer)});
-const lines=computed(()=>props.recording?.events??[])
-watch(()=>lines.value,async()=>{if(auto.value){await nextTick();if(box.value)box.value.scrollTop=box.value.scrollHeight}})
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import PanelTitle from '@/components/PanelTitle.vue'
+import type { WheelRecording } from '@/utils/wheel-telemetry'
+const props = defineProps<{ recording?: WheelRecording; title: string; role: 'sender' | 'receiver' }>()
+interface PastRecording { runId: string; name?: string; csvBytes: number; download: string }
+const past = ref<PastRecording[]>([]), page = ref(0)
+const lines = computed(() => (props.recording?.events || []).slice(-10))
+const history = computed(() => past.value.slice(page.value * 5, page.value * 5 + 5))
+let timer: ReturnType<typeof setTimeout> | undefined, closed = false
+async function load() {
+  try {
+    const response = await fetch(`/api/wheel/replay/recordings/${props.role}`, { signal: AbortSignal.timeout(5000) })
+    if (response.ok && !closed) past.value = await response.json()
+  } catch { /* Keep the previous list during a temporary disconnect. */ }
+  finally { if (!closed) timer = setTimeout(load, 5000) }
+}
+function clock(time: string) { return new Date(time).toLocaleTimeString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' }) }
+onMounted(load); onBeforeUnmount(() => { closed = true; if (timer) clearTimeout(timer) })
 </script>
-<template><section class="record-panel"><div class="record-head"><h2>{{title}}</h2><a v-if="recording?.download" :href="recording.download">下载离线结果包 / 当前快照</a></div><p>逐帧JSONL、CSV、压缩窗口及记录日志保存到本机。源记录 {{recording?.sourceFrames??0}} 帧 · 接收记录 {{recording?.receivedFrames??0}} 帧 · 压缩窗口 {{recording?.packets??0}} 包</p><label><input v-model="auto" type="checkbox" />自动跟随打印</label><pre ref="box" class="record-log" data-testid="recording-log"><span v-for="(e,i) in lines" :key="i">{{e.time}} [{{e.type}}] {{e.message}}{{'\n'}}</span><span v-if="!lines.length">等待实时记录…</span></pre><details><summary>本机历史离线结果（刷新后仍可下载）</summary><div class="past"><p v-for="p in past" :key="p.runId"><a :href="p.download">{{p.runId}}</a> · CSV {{p.csvBytes}}B · 压缩记录 {{p.compressedBytes}}B</p></div></details></section></template>
-<style scoped>.record-panel{padding:18px;background:white;border:1px solid #dfe7f2;border-radius:10px;margin-bottom:16px;color:#183066}.record-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.record-head h2{font-size:18px;margin:0}.record-panel p,.record-panel label{font-size:13px;color:#657695}.record-head a{color:#1769ff}.past{max-height:130px;overflow:auto}.past p{overflow-wrap:anywhere}.record-log{height:190px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0e2039;color:#c2e9ff;padding:14px;font:12px/1.6 ui-monospace,monospace;border-radius:6px;scrollbar-gutter:stable}</style>
+<template>
+  <section class="panel record-panel">
+    <PanelTitle :title="title" />
+    <div class="record-toolbar">
+      <span>{{ role === 'sender' ? '源记录' : '接收记录' }} <b>{{ role === 'sender' ? recording?.sourceFrames ?? 0 : recording?.receivedFrames ?? 0 }}</b> 帧</span>
+      <span>压缩窗口 <b>{{ recording?.packets ?? 0 }}</b></span>
+      <a v-if="recording?.download" :href="recording.download" class="record-download">下载离线结果</a>
+    </div>
+    <div class="record-log" data-testid="recording-log" role="log">
+      <div v-for="(line, i) in lines" :key="i" class="record-log-line">
+        <time>{{ clock(line.time) }}</time><b>{{ line.type }}</b><span :title="line.message">{{ line.message }}</span>
+      </div>
+      <div v-if="!lines.length" class="log-empty">等待记录</div>
+    </div>
+    <div class="record-history">
+      <div class="record-history-title"><h3>历史离线结果</h3><div v-if="past.length > 5"><button type="button" :disabled="page === 0" @click="page--">上一页</button><button type="button" :disabled="(page + 1) * 5 >= past.length" @click="page++">下一页</button></div></div>
+      <a v-for="item in history" :key="item.runId" :href="item.download" class="record-history-item"><span>{{ item.name || `${role === 'sender' ? 'TX' : 'RX'}_${item.runId.slice(0, 6)}` }}.zip</span><b>下载</b></a>
+      <div v-if="!past.length" class="history-empty">暂无记录</div>
+    </div>
+  </section>
+</template>

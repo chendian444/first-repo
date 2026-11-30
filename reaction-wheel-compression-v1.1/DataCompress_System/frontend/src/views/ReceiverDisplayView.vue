@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import DonutChart from '@/components/DonutChart.vue'
 import PanelTitle from '@/components/PanelTitle.vue'
+import ReceiverShell from '@/layouts/ReceiverShell.vue'
 import { dashboardApi } from '@/api/dashboard'
 import type { DelayItem, EffectDashboard, ReceiverStatus, TransferTaskItem, TransmissionDashboard } from '@/types/dashboard'
 
@@ -138,27 +139,7 @@ function stageMark(status: string) {
 </script>
 
 <template>
-  <div class="receiver-display-shell">
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-cube"><i></i><i></i><i></i></span>
-        <span>数据压缩控制传输系统</span>
-      </div>
-      <div class="top-actions">
-        <span class="top-status"><b class="status-dot"></b>系统在线</span>
-        <span class="top-divider"></span>
-        <span class="top-status muted">{{ topServiceText }}</span>
-      </div>
-    </header>
-
-    <aside class="receiver-display-sidebar">
-      <div class="collapse-mark">☰</div>
-      <nav>
-        <span class="nav-item active"><span class="nav-icon">↙</span><span>接收监控</span></span>
-      </nav>
-    </aside>
-
-    <main class="receiver-display-area">
+  <ReceiverShell :status="topServiceText">
       <div v-if="message" class="toast-message error">{{ message }}</div>
       <section class="receiver-display-page" :class="{ loading: !loaded }">
         <section class="panel receiver-time-panel">
@@ -279,6 +260,5 @@ function stageMark(status: string) {
           </div>
         </section>
       </section>
-    </main>
-  </div>
+  </ReceiverShell>
 </template>

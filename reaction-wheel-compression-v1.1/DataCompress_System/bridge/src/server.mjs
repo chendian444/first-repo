@@ -1,3 +1,4 @@
+import { compressionTimeline } from './compression-timeline.mjs'
 import { streamTransmission, streamStrategy, streamEffect } from './stream-dashboards.mjs'
 import http from 'node:http'
 import https from 'node:https'
@@ -948,6 +949,7 @@ export class IntegrationBridge {
   constructor(options = {}) {
     this.options = { ...DEFAULTS, ...options }
     this.currentTaskId = null
+    this.pendingFileSelection = false
     this.hiddenTaskIds = new Set()
     this.config = { fileId: '', mode: 'AUTO', algorithmId: 'ZSTD', level: '3', priority: '中' }
     this.uploads = new Map()
@@ -2103,6 +2105,7 @@ export class IntegrationBridge {
     }
     this.uploads.set(id, item)
     this.config.fileId = id
+    this.pendingFileSelection = true
     this.currentTaskId = null
     this.hiddenTaskIds.clear()
     return {
@@ -2446,6 +2449,7 @@ export class IntegrationBridge {
   }
 
   async currentTask() {
+    if (this.pendingFileSelection && !this.currentTaskId) return null
     if (!this.currentTaskId || this.hiddenTaskIds.has(String(this.currentTaskId))) return this.latestBackendTask()
     const currentId = String(this.currentTaskId)
     const groupIds = this.preTransmissionTaskIdsFor(currentId)
@@ -2539,6 +2543,7 @@ export class IntegrationBridge {
     }
     this.currentTaskId = null
     this.hiddenTaskIds.clear()
+    this.pendingFileSelection = true
     const message = mode === 'AUTO' ? '已切换为自动控制' : '已切换为手动控制'
     return { success: true, message, currentConfig: { ...this.config, state: 'IDLE', stateText: '待发送' } }
   }
@@ -3825,6 +3830,7 @@ export class IntegrationBridge {
     const healthText = forecastHealthDisplayText({ fastHoltWarmupTask, hasPredictionFeedback, networkForecast })
     return {
       task: summary,
+      compressionTrend: compressionTimeline(task),
       compressionCurve: { ratio, totalTime, recommended: [50, 60], bestTime: round(baseSeconds, 2) },
       networkForecast: {
         time: times,

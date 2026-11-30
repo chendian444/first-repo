@@ -13,29 +13,12 @@ const tasks = ref<TransferTaskItem[]>([])
 const message = ref('')
 let timer: number | undefined
 
-const ratioLabels = computed(() => data.value?.compressionCurve.ratio.map((item) => `${item}%`) || [])
-function niceInterval(value: number) {
-  if (!Number.isFinite(value) || value <= 0) return 1
-  const exponent = Math.floor(Math.log10(value))
-  const fraction = value / 10 ** exponent
-  const niceFraction = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10
-  return niceFraction * 10 ** exponent
-}
-
-const curveAxis = computed(() => {
-  const maximum = Math.max(0, ...(data.value?.compressionCurve.totalTime || []).map(Number))
-  if (!maximum) return { max: 100, interval: 20 }
-  const interval = niceInterval(maximum / 4)
-  let max = Math.ceil(maximum / interval) * interval
-  if (max - maximum < interval * 0.08) max += interval
-  return { max: Number(max.toPrecision(12)), interval: Number(interval.toPrecision(12)) }
-})
-const recommendedSaving = computed(() => {
-  const values = data.value?.compressionCurve.totalTime || []
-  const baseline = Number(values[0] || 0)
-  const recommended = Number(data.value?.compressionCurve.bestTime || 0)
-  return baseline > 0 ? `${Math.max(0, (baseline - recommended) * 100 / baseline).toFixed(1)}%` : '—'
-})
+const trend = computed(() => data.value?.compressionTrend || [])
+const ratioLabels = computed(() => trend.value.map(p => `${(p.elapsedMillis / 1000).toFixed(1)}s`))
+const ratios = computed(() => trend.value.map(p => p.ratio))
+const currentRatio = computed(() => ratios.value.length ? ratios.value[ratios.value.length - 1]!.toFixed(2) + '%' : '—')
+const averageRatio = computed(() => ratios.value.length ? (ratios.value.reduce((a, b) => a + b, 0) / ratios.value.length).toFixed(2) + '%' : '—')
+const ratioYMax = computed(() => Math.ceil(Math.max(100, ...ratios.value) / 10) * 10)
 
 function priorityText(task: TransferTaskItem) {
   return ({ CRITICAL: '高', IMPORTANT: '中', NORMAL: '低' } as Record<string, string>)[task.priority?.priority || ''] || task.priority?.priority || '—'
@@ -68,7 +51,7 @@ async function load() {
   }
 }
 
-onMounted(async () => { await load(); timer = window.setInterval(load, 4000) })
+onMounted(async () => { await load(); timer = window.setInterval(load, 1000) })
 onBeforeUnmount(() => { if (timer) window.clearInterval(timer) })
 </script>
 
@@ -78,28 +61,20 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer) })
 
     <div class="strategy-grid">
       <section class="panel strategy-chart-panel network-panel">
-        <PanelTitle title="长短期记忆网络速率预测对比" icon="⌁" />
+        <PanelTitle title="网络速率预测对比" icon="⌁" />
         <NetworkPredictionChart :points="data.networkForecast.points" />
         <div class="forecast-metrics">
           <div v-for="item in data.networkForecast.metrics" :key="item.label"><span>{{ item.label }}</span><b>{{ item.value }}</b></div>
         </div>
       </section>
 
-      <section class="panel strategy-chart-panel"><p v-if="data.realtime" class="stream-note">同一实时任务：{{data.task.id}} · {{data.compressionCurve.basis}}</p>
-        <PanelTitle title="压缩率–总耗时分析" icon="〽" />
-        <LineChart
-          :labels="ratioLabels"
-          :series="[{ name: '总耗时', data: data.compressionCurve.totalTime, color: '#1769ff' }]"
-          y-name="总耗时（秒）"
-          :y-max="curveAxis.max"
-          :y-interval="curveAxis.interval"
-          :height="300"
-        />
-        <div v-if="!data.realtime" class="recommend-band" :style="{ left: '30%', width: '24%' }"><span>推荐区间<br><b>{{ data.compressionCurve.bestTime }} 秒</b></span></div>
+      <section class="panel strategy-chart-panel compression-trend-panel">
+        <PanelTitle title="压缩率随时间变化" icon="〽" />
+        <LineChart :labels="ratioLabels" :series="[{ name: '压缩率', data: ratios, color: '#1769ff', area: true }]" y-name="压缩率（%）" :y-max="ratioYMax" :height="330" />
         <div class="chart-summary-grid">
-          <div><span>推荐压缩率</span><b>{{data.realtime?`${data.compressionCurve.recommended[0].toFixed(1)}%`:'50%~60%'}}</b></div>
-          <div><span>对应总耗时</span><b>{{ data.compressionCurve.bestTime }} 秒</b></div>
-          <div><span>推荐区间耗时降幅</span><b>{{ recommendedSaving }}</b></div>
+          <div><span>当前压缩率</span><b>{{ currentRatio }}</b></div>
+          <div><span>平均压缩率</span><b>{{ averageRatio }}</b></div>
+          <div><span>已处理窗口 / 分块</span><b>{{ trend.length }}</b></div>
           <div><span>当前算法</span><b>{{ data.task.algorithmId.toUpperCase() }}</b></div>
         </div>
       </section>
@@ -107,7 +82,7 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer) })
       <section class="panel recommendation-panel">
         <PanelTitle title="当前推荐策略" icon="✦" />
         <div class="recommendation-table">
-          <div v-for="item in data.recommendation" :key="item.label" class="recommend-row">
+          <div v-for="item in data.recommendation.filter(item => !item.label.includes('依据'))" :key="item.label" class="recommend-row">
             <span class="rec-icon">{{ item.icon }}</span>
             <span class="rec-label">{{ item.label }}</span>
             <strong v-html="item.value"></strong>
@@ -116,7 +91,7 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer) })
       </section>
 
       <section class="panel task-queue-panel">
-        <PanelTitle title="传输任务队列" icon="◷" right-text="点击任务名查看进程" tone="blue" />
+        <PanelTitle title="传输任务队列" icon="◷" tone="blue" />
         <div class="strategy-task-table-wrap">
           <table class="strategy-task-table">
             <thead>

@@ -1,0 +1,105 @@
+{
+  "runId": "a8fb52ce-07b2-4689-a578-0ed976509089",
+  "fileAndStreamSenderWidth": 280,
+  "resolutions": [
+    {
+      "width": 1280,
+      "route": "transmission",
+      "overflow": 0
+    },
+    {
+      "width": 1280,
+      "route": "strategy",
+      "overflow": 0
+    },
+    {
+      "width": 1280,
+      "route": "effect",
+      "overflow": 0
+    },
+    {
+      "width": 1280,
+      "route": "wheel",
+      "overflow": 0
+    },
+    {
+      "width": 1280,
+      "route": "wheel-receiver",
+      "overflow": 0
+    },
+    {
+      "width": 1280,
+      "route": "receiver",
+      "overflow": 0
+    },
+    {
+      "width": 1600,
+      "route": "transmission",
+      "overflow": 0
+    },
+    {
+      "width": 1600,
+      "route": "strategy",
+      "overflow": 0
+    },
+    {
+      "width": 1600,
+      "route": "effect",
+      "overflow": 0
+    },
+    {
+      "width": 1600,
+      "route": "wheel",
+      "overflow": 0
+    },
+    {
+      "width": 1600,
+      "route": "wheel-receiver",
+      "overflow": 0
+    },
+    {
+      "width": 1600,
+      "route": "receiver",
+      "overflow": 0
+    },
+    {
+      "width": 2048,
+      "route": "transmission",
+      "overflow": 0
+    },
+    {
+      "width": 2048,
+      "route": "strategy",
+      "overflow": 0
+    },
+    {
+      "width": 2048,
+      "route": "effect",
+      "overflow": 0
+    },
+    {
+      "width": 2048,
+      "route": "wheel",
+      "overflow": 0
+    },
+    {
+      "width": 2048,
+      "route": "wheel-receiver",
+      "overflow": 0
+    },
+    {
+      "width": 2048,
+      "route": "receiver",
+      "overflow": 0
+    }
+  ],
+  "timelinePoints": 11,
+  "restoredFrames": 942,
+  "historyName": "RX_20261130_194646_a8fb52",
+  "logsLastTen": true,
+  "tableRows": 21,
+  "receiverCurves": 16,
+  "effectRealtimePolling": true,
+  "originalFilePickerAfterStream": true,
+  "browserErrors": []
+}

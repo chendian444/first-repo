@@ -1,74 +1,60 @@
 <script setup lang="ts">
-import {computed,onBeforeUnmount,onMounted,ref} from 'vue'
-import LineChart from '@/components/LineChart.vue'
+import { computed } from 'vue'
+import PanelTitle from '@/components/PanelTitle.vue'
 import WheelRecordPanel from '@/components/WheelRecordPanel.vue'
-interface Config {algorithm:string;level:number;capture:string;timing:string;loop:boolean;externalEnabled:boolean;udpHost:string;udpPort:number;sourceMode:string;listenHost:string;listenPort:number;strategyMode:string}
-interface Frame {ordinal:number;loopIndex:number;captureUnixMs:number|null;status:Record<string,number|string|boolean>}
-interface Packet {packetSeq:number;algorithm:string;level:number;sampleCount:number;rawBytes:number;compressedBytes:number;windowStartUnixMs:number;windowEndUnixMs:number;payload:string;crc32:string}
-interface PacketSummary extends Packet {udpBytes:number;receivedUnixMs:number}
-interface State {phase:string;runId:string;online:boolean;sourceValid:boolean;config:Config;sourceSent:number;inputAccepted:number;decodedFrames:number;packetsSent:number;packetsReceived:number;sourceBytes:number;rawBytes:number;compressedBytes:number;udpBytes:number;externalSent:number;errors:number;error:string;compressMs:number;lastIntervalMs:number;bufferedFrames:number;latest:Frame|null;lastPacket:Packet|null;history:Frame[];packetHistory:PacketSummary[];inputPort:number;receivePort:number;transferTaskId:string;inflightWindows:number;senderRecording:any;receiverRecording:any}
-interface Algorithm {name:string;minLevel:number;maxLevel:number;defaultLevel:number;supportsLevel:boolean}
-const settings=ref<Config>({algorithm:'DEFLATE',level:6,capture:'JSONL',timing:'FIXED30',loop:false,externalEnabled:false,udpHost:'127.0.0.1',udpPort:19031,sourceMode:'REPLAY',listenHost:'0.0.0.0',listenPort:8008,strategyMode:'MANUAL'})
-const status=ref<State|null>(null),algorithms=ref<Algorithm[]>([]),error=ref(''),connectionError=ref(''),message=ref(''),busy=ref(false),group=ref('all'),chart=ref('gyro'),showWire=ref(false)
-let timer:ReturnType<typeof setTimeout>|undefined,dead=false
-const active=computed(()=>['RUNNING','DRAINING','STOPPING'].includes(status.value?.phase??''))
-const algorithm=computed(()=>algorithms.value.find(a=>a.name===settings.value.algorithm))
-const levels=computed(()=>algorithm.value?Array.from({length:algorithm.value.maxLevel-algorithm.value.minLevel+1},(_,i)=>i+algorithm.value!.minLevel):[6])
-const phases:Record<string,string>={IDLE:'准备就绪',RUNNING:'正在回放',DRAINING:'等待尾窗',STOPPING:'停止中',STOPPED:'已停止',COMPLETED:'回放完成',COMPLETED_WITH_GAPS:'回放结束，有输入缺口',FAILED:'传输失败'}
-async function api<T>(path:string,method='GET',body?:unknown):Promise<T>{const r=await fetch('/api/wheel/replay/'+path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});const data=await r.json();if(!r.ok||data.error)throw Error(data.message||data.error||`HTTP ${r.status}`);return data}
-async function refresh(){try{status.value=await api<State>('status');if(!algorithms.value.length){const o=await api<{algorithms:Algorithm[]}>('options');algorithms.value=o.algorithms;settings.value={...status.value.config}}connectionError.value=''}catch(e){connectionError.value=String(e)}finally{if(!dead)timer=setTimeout(refresh,500)}}
-async function act(action:'start'|'stop'|'config'){busy.value=true;error.value='';message.value='';try{if(action!=='stop')await api<Config>('config','PUT',settings.value);if(action!=='config')status.value=await api<State>(action,'POST');message.value=action==='config'?'已保存；运行中的算法/等级在下一个窗口生效。':action==='start'?'数据源已启动，等待真实UDP遥测消息。':'已停止源，剩余样本在下一秒窗口发送。'}catch(e){error.value=String(e)}finally{busy.value=false}}
-function chooseAlgorithm(){settings.value.level=algorithm.value?.defaultLevel??0}
-const fields=[
- ['type','报文类型','','link'],['seq','ESP32上报序号','uint32','link'],['up_ms','ESP32运行时间','ms','link'],['age_ms','主控数据年龄','ms','link'],['valid','主控帧有效','','link'],
- ['gx','角速度 X','°/s','imu'],['gy','角速度 Y','°/s','imu'],['gz','角速度 Z','°/s','imu'],['ax','融合倾角 X','°','imu'],['ay','融合倾角 Y','°','imu'],
- ['m1','M1转速','rpm','motor'],['m2','M2转速','rpm','motor'],['m3','M3转速','rpm','motor'],['iq1','M1转矩电流 Iq','A','motor'],['iq2','M2转矩电流 Iq','A','motor'],['iq3','M3转矩电流 Iq','A','motor'],
- ['pid1','M1 PID输出','无量纲','motor'],['pid2','M2 PID输出','无量纲','motor'],['pid3','M3 PID输出','无量纲','motor'],['rcx','Rc.x_f反馈','无量纲','motor'],['rcy','Rc.y_f反馈','无量纲','motor']
-]
-const shownFields=computed(()=>fields.map((f,i)=>({key:f[0]!,label:f[1],unit:f[2],group:f[3],code:`TM${String(i+1).padStart(3,'0')}`})).filter(f=>group.value==='all'||f.group===group.value))
-function value(key:string){const v=status.value?.latest?.status[key];if(v===undefined)return '—';if(!status.value?.sourceValid&&!['type','seq','up_ms','age_ms','valid'].includes(key))return '无效';if(typeof v!=='number')return String(v);return ['seq','up_ms','age_ms'].includes(key)?String(v):v.toFixed(key.startsWith('pid')?4:key.startsWith('m')?2:3)}
-function hex(key:string){const v=status.value?.latest?.status[key];if(v===undefined)return '—';if(typeof v==='boolean')return v?'0x01':'0x00';if(typeof v!=='number')return '—';if(['seq','up_ms','age_ms'].includes(key))return '0x'+(v>>>0).toString(16).padStart(8,'0');const b=new ArrayBuffer(4),d=new DataView(b);d.setFloat32(0,v,false);return '0x'+d.getUint32(0,false).toString(16).padStart(8,'0')}
-const plotGroups:Record<string,{label:string;keys:string[]}>={gyro:{label:'角速度（°/s）',keys:['gx','gy','gz']},angle:{label:'融合倾角（°）',keys:['ax','ay']},speed:{label:'轮速（rpm）',keys:['m1','m2','m3']},current:{label:'转矩电流（A）',keys:['iq1','iq2','iq3']},pid:{label:'PID输出',keys:['pid1','pid2','pid3']}}
-const plot=computed(()=>plotGroups[chart.value]!),history=computed(()=>status.value?.history??[])
-const series=computed(()=>plot.value.keys.map((key,i)=>({name:key,color:['#1769ff','#19a78c','#ed8c36'][i]!,data:history.value.map(f=>f.status.valid&&Number(f.status.age_ms)<200?Number(f.status[key]):NaN)})))
-const labels=computed(()=>history.value.map(f=>`${((status.value?.config.sourceMode==='LIVE_UDP'?Number(f.status.up_ms)/1000:f.ordinal/30)).toFixed(2)}s`))
-const wire=computed(()=>JSON.stringify(status.value?.lastPacket,null,2)),latestPacket=computed(()=>status.value?.lastPacket)
-const sourceSaving=computed(()=>status.value?.sourceBytes?100*(1-status.value.udpBytes/status.value.sourceBytes):0)
-onMounted(async()=>{try{const o=await api<{algorithms:Algorithm[]}>('options');algorithms.value=o.algorithms;status.value=await api<State>('status');settings.value={...status.value.config}}catch(e){connectionError.value=String(e)}finally{refresh()}})
-onBeforeUnmount(()=>{dead=true;if(timer)clearTimeout(timer)})
+import WheelTelemetryTable from '@/components/WheelTelemetryTable.vue'
+import WheelSignalGrid from '@/components/WheelSignalGrid.vue'
+import { useWheelReplay } from '@/composables/useWheelReplay'
+import { compressionRatio, phaseLabel } from '@/utils/wheel-telemetry'
+const { state, settings, algorithms, active, algorithm, levels, error, busy, act, chooseAlgorithm } = useWheelReplay()
+const packet = computed(() => state.value?.lastPacket)
 </script>
-
 <template>
-<section class="replay-panel">
- <header class="heading"><div><h1>动量轮遥测 · 实时数据传输</h1><p>实物UDP / 抓包回放 → 可选算法压缩 → 1Hz UDP遥测包 → 接收解压</p></div><strong class="state" :class="{online:status?.online}">{{status?.phase==='RUNNING'&&status.config.sourceMode==='LIVE_UDP'?'正在监听实物UDP':phases[status?.phase??'IDLE']}} · {{status?.online?'遥测更新中':status?.latest&&!status.sourceValid?'源数据无效/陈旧':'暂无新样本'}}</strong></header>
- <p v-if="error||connectionError||status?.phase==='FAILED'" class="error" role="alert">{{error||connectionError||status?.error}}</p>
- <section class="card"><h2>实时数据源与压缩配置</h2><form class="form" @submit.prevent="act('start')">
-  <label>数据源模式<select v-model="settings.sourceMode" :disabled="active" aria-label="数据源模式"><option value="REPLAY">抓包回放（替代实物）</option><option value="LIVE_UDP">实物实时UDP</option></select></label>
-  <label v-if="settings.sourceMode==='LIVE_UDP'">本机监听IPv4<input v-model="settings.listenHost" :disabled="active" aria-label="本机监听IPv4" /></label><label v-if="settings.sourceMode==='LIVE_UDP'">监听UDP端口<input v-model.number="settings.listenPort" type="number" min="1024" max="65535" :disabled="active" aria-label="监听UDP端口" /></label>
-  <label>抓包来源<select v-model="settings.capture" :disabled="active||settings.sourceMode==='LIVE_UDP'" aria-label="抓包来源"><option>JSONL</option><option>PCAP</option></select></label>
-  <label>源数据时序<select v-model="settings.timing" :disabled="active||settings.sourceMode==='LIVE_UDP'" aria-label="源数据时序"><option value="FIXED30">固定30 Hz</option><option value="CAPTURE_TIME">原始时序（约30.3 Hz）</option></select></label>
-  <label>策略模式<select v-model="settings.strategyMode" aria-label="策略模式"><option value="MANUAL">手动算法等级</option><option value="AUTO">原系统自动策略</option></select></label>
-  <label>压缩算法<select v-model="settings.algorithm" :disabled="settings.strategyMode==='AUTO'" @change="chooseAlgorithm" aria-label="压缩算法"><option v-for="a in algorithms" :key="a.name" :value="a.name">{{a.name==='NONE'?'NONE（不压缩）':a.name}}</option></select></label>
-  <label>压缩等级<select v-model.number="settings.level" :disabled="settings.strategyMode==='AUTO'||!algorithm?.supportsLevel" aria-label="压缩等级"><option v-for="level in levels" :key="level" :value="level">{{level}}</option></select></label>
-  <label class="check"><input v-model="settings.loop" type="checkbox" :disabled="active||settings.sourceMode==='LIVE_UDP'" />循环回放</label>
-  <button type="submit" :disabled="active||busy">开始实时传输</button><button type="button" class="secondary" :disabled="!active||busy" @click="act('config')">应用算法与等级</button><button type="button" class="stop" :disabled="!active||busy" @click="act('stop')">停止传输</button>
- </form>
- <div class="external"><label><input v-model="settings.externalEnabled" type="checkbox" :disabled="active" />发送到独立接收端（等待摘要确认）</label><label>目标IPv4 <input v-model="settings.udpHost" :disabled="active||!settings.externalEnabled" aria-label="目标IPv4" /></label><label>UDP端口 <input v-model.number="settings.udpPort" type="number" min="1024" max="65535" :disabled="active||!settings.externalEnabled" aria-label="UDP端口" /></label></div>
- <p v-if="message" role="status">{{message}}</p><p class="muted">输出固定为每秒一个窗口，保留该秒全部样本；算法/等级在下一窗口生效。抓包模式固定30Hz约151.5秒，原始时序150秒；实物模式直接接收type=status，频率由设备决定，无需重写为30Hz。LZMA实时等级为0～6。</p></section>
- <div class="metrics"><article><span>{{settings.sourceMode==='LIVE_UDP'?'UDP收到 / 有效入窗帧':'源发送 / 压缩端接收帧'}}</span><b>{{status?.sourceSent??0}} / {{status?.inputAccepted??0}}</b></article><article><span>UDP发包 / 实际收包</span><b>{{status?.packetsSent??0}} / {{status?.packetsReceived??0}}</b></article><article><span>解压恢复样本</span><b>{{status?.decodedFrames??0}}</b></article><article><span>最近收包间隔</span><b>{{(status?.lastIntervalMs??0).toFixed(1)}} ms</b></article><article><span>窗口算法 / 等级</span><b>{{latestPacket?.algorithm??'—'}} / {{latestPacket?.level??'—'}}</b></article><article><span>窗口样本数</span><b>{{latestPacket?.sampleCount??0}}</b></article><article><span>最近窗口 原文 / 压缩</span><b>{{latestPacket?.rawBytes??0}} / {{latestPacket?.compressedBytes??0}} B</b></article><article><span>UDP载荷相对源JSON节省</span><b>{{sourceSaving.toFixed(1)}}%</b></article></div>
- <section class="card"><p>统一传输任务 {{status?.transferTaskId||'待开始'}} · 排队/处理中窗口 {{status?.inflightWindows??0}}</p><RouterLink to="/transmission">传输监控</RouterLink> · <RouterLink to="/strategy">策略分析</RouterLink> · <RouterLink to="/effect">效果展示</RouterLink></section>
- <WheelRecordPanel title="发送端离线输出与实时打印" role="sender" :recording="status?.senderRecording"/>
- <WheelRecordPanel v-if="!settings.externalEnabled" title="本机接收记录" role="receiver" :recording="status?.receiverRecording"/>
- <section class="card telemetry"><div class="heading"><h2>固定遥测包</h2><select v-model="group" aria-label="遥测分组"><option value="all">全部参数</option><option value="imu">姿态与角速度</option><option value="motor">轮速、电流与控制</option><option value="link">通信状态</option></select></div>
- <p class="muted">{{settings.externalEnabled?'远端SHA-256确认后的同包内容':'本机UDP接收端解压结果'}} · 报文序号 {{latestPacket?.packetSeq??'—'}} · {{latestPacket?new Date(latestPacket.windowEndUnixMs).toISOString():'等待首个一秒窗口'}} · CRC32 {{latestPacket?.crc32??'—'}}</p>
- <div class="table-scroll"><table><thead><tr><th>参数编号</th><th>遥测参数</th><th>实时值</th><th>单位</th><th>调试原码</th></tr></thead><tbody><tr v-for="field in shownFields" :key="field.key"><td>{{field.code}}</td><td>{{field.label}}</td><td>{{value(field.key)}}</td><td>{{field.unit}}</td><td>{{hex(field.key)}}</td></tr></tbody></table></div>
- <p class="muted">原码为数值的32位表示（浮点字段按IEEE754重新编码），不是原JSON字符串。源valid=false或age≥200ms显示无效；上位机无新包会显示陈旧。录包中轮速/PID/反馈全为0，未上报电压和保护故障位。</p></section>
- <section class="card"><div class="heading"><h2>{{plot.label}}</h2><select v-model="chart" aria-label="曲线分组"><option v-for="(p,key) in plotGroups" :key="key" :value="key">{{p.label}}</option></select></div><LineChart v-if="history.length" :labels="labels" :series="series" y-min="dataMin" :height="260"/><p v-else class="muted">点击开始实时传输，接收端曲线将随每秒遥测包更新。</p><p class="muted">曲线保留最近600个源样本；回放横轴为源编号/30的名义时间，实物横轴为ESP32运行时间；二者都不是AT32采样时钟。来源模式：{{status?.config.sourceMode==='LIVE_UDP'?'实物UDP实时接入（源身份未认证）':'历史实机录包在线回放，不代表当前设备状态'}}。</p></section>
- <section class="card"><div class="heading"><h2>UDP Socket 实时消息</h2><button class="secondary" @click="showWire=!showWire">{{showWire?'收起报文':'查看当前UDP报文'}}</button></div>
- <p class="muted">输入 {{status?.config.sourceMode==='LIVE_UDP'?settings.listenHost+':'+settings.listenPort:'回放UDP:'+(status?.inputPort??19020)}} → 压缩 → 接收目标 {{settings.externalEnabled?settings.udpHost+':'+settings.udpPort:'127.0.0.1:'+(status?.receivePort??19031)}} · 外发 {{status?.externalSent??0}} 包 · 错误 {{status?.errors??0}} · 最近压缩 {{(status?.compressMs??0).toFixed(2)}} ms</p><p v-if="status?.error" class="error">{{status.error}}</p>
- <pre v-if="showWire" class="wire">{{wire}}</pre><div class="table-scroll"><table><thead><tr><th>收包时间</th><th>包序号</th><th>算法/等级</th><th>样本数</th><th>UDP字节</th></tr></thead><tbody><tr v-for="p in (status?.packetHistory??[]).slice().reverse().slice(0,10)" :key="p.packetSeq"><td>{{new Date(p.receivedUnixMs).toLocaleTimeString()}}</td><td>{{p.packetSeq}}</td><td>{{p.algorithm}} / {{p.level}}</td><td>{{p.sampleCount}}</td><td>{{p.udpBytes}}</td></tr></tbody></table></div><p class="muted">此处打印实时记录过程，离线CSV、JSONL和压缩窗口同步保存。外发启用后必须收到接收端摘要确认才计成功，重试由原传输服务执行；大包可能IP分片。接收电脑请运行独立接收端并打开18090/wheel-receiver。</p></section>
-</section>
+  <section class="wheel-dashboard replay-panel">
+    <div class="telemetry-page-heading"><h1>动量轮遥测</h1><span class="telemetry-state" :class="{ online: state?.online }">{{ phaseLabel(state?.phase) }}</span></div>
+    <div v-if="error || state?.phase === 'FAILED'" class="toast-message error" role="alert">{{ error || state?.error }}</div>
+    <section class="panel wheel-config-panel">
+      <PanelTitle title="数据源与压缩配置" />
+      <form @submit.prevent="act('start')">
+        <div class="wheel-config-grid">
+          <label>数据源<select v-model="settings.sourceMode" :disabled="active" aria-label="数据源模式"><option value="REPLAY">抓包回放</option><option value="LIVE_UDP">实物 UDP</option></select></label>
+          <template v-if="settings.sourceMode === 'REPLAY'">
+            <label>抓包来源<select v-model="settings.capture" :disabled="active" aria-label="抓包来源"><option>JSONL</option><option>PCAP</option></select></label>
+            <label>源时序<select v-model="settings.timing" :disabled="active" aria-label="源数据时序"><option value="FIXED30">30 Hz</option><option value="CAPTURE_TIME">原始时序</option></select></label>
+          </template>
+          <template v-else>
+            <label>监听 IPv4<input v-model="settings.listenHost" :disabled="active" aria-label="本机监听IPv4" /></label>
+            <label>监听端口<input v-model.number="settings.listenPort" type="number" min="1024" max="65535" :disabled="active" aria-label="监听UDP端口" /></label>
+          </template>
+          <label>策略模式<select v-model="settings.strategyMode" aria-label="策略模式"><option value="MANUAL">手动控制</option><option value="AUTO">自动控制</option></select></label>
+          <label>压缩算法<select v-model="settings.algorithm" :disabled="settings.strategyMode === 'AUTO'" @change="chooseAlgorithm" aria-label="压缩算法"><option v-for="item in algorithms" :key="item.name" :value="item.name">{{ item.name }}</option></select></label>
+          <label>压缩等级<select v-model.number="settings.level" :disabled="settings.strategyMode === 'AUTO' || !algorithm?.supportsLevel" aria-label="压缩等级"><option v-for="level in levels" :key="level" :value="level">{{ level }}</option></select></label>
+          <label>接收端 IPv4<input v-model="settings.udpHost" :disabled="active || !settings.externalEnabled" aria-label="目标IPv4" /></label>
+          <label>接收端 UDP<input v-model.number="settings.udpPort" type="number" min="1024" max="65535" :disabled="active || !settings.externalEnabled" aria-label="UDP端口" /></label>
+        </div>
+        <div class="wheel-config-actions">
+          <label class="inline-check"><input v-model="settings.externalEnabled" type="checkbox" :disabled="active" />独立接收端</label>
+          <label v-if="settings.sourceMode === 'REPLAY'" class="inline-check"><input v-model="settings.loop" type="checkbox" :disabled="active" />循环回放</label>
+          <div class="action-spacer"></div><button class="ui-button primary" type="submit" :disabled="active || busy">开始传输</button><button class="ui-button" type="button" :disabled="!active || busy" @click="act('config')">应用配置</button><button class="ui-button danger" type="button" :disabled="!active || busy" @click="act('stop')">停止传输</button>
+        </div>
+      </form>
+    </section>
+    <div class="telemetry-kpis">
+      <article><span>源采样帧</span><b>{{ state?.inputAccepted ?? 0 }}</b></article>
+      <article><span>已确认窗口</span><b>{{ state?.packetsReceived ?? 0 }}<em> / {{ state?.packetsSent ?? 0 }}</em></b></article>
+      <article><span>压缩算法</span><b>{{ packet?.algorithm ?? '—' }}</b></article>
+      <article><span>压缩等级</span><b>{{ packet?.level ?? '—' }}</b></article>
+      <article><span>压缩率</span><b>{{ compressionRatio(packet) }}</b></article>
+      <article><span>恢复样本</span><b>{{ state?.decodedFrames ?? 0 }}</b></article>
+    </div>
+    <div class="telemetry-workspace">
+      <WheelTelemetryTable :frame="state?.latest" :packet-sequence="packet?.packetSeq" />
+      <div class="telemetry-side-stack">
+        <section class="panel wheel-session-panel"><PanelTitle title="传输状态" /><dl><div><dt>当前任务</dt><dd>{{ state?.senderRecording?.name || '—' }}</dd></div><div><dt>接收目标</dt><dd>{{ settings.externalEnabled ? `${settings.udpHost}:${settings.udpPort}` : `127.0.0.1:${state?.receivePort ?? 19021}` }}</dd></div><div><dt>处理中窗口</dt><dd>{{ state?.inflightWindows ?? 0 }}</dd></div><div><dt>最近压缩</dt><dd>{{ (state?.compressMs ?? 0).toFixed(2) }} ms</dd></div></dl><nav><RouterLink to="/transmission">传输监控</RouterLink><RouterLink to="/strategy">策略分析</RouterLink><RouterLink to="/effect">效果展示</RouterLink></nav></section>
+        <WheelRecordPanel title="发送端离线输出与实时打印" role="sender" :recording="state?.senderRecording" />
+        <WheelRecordPanel v-if="!settings.externalEnabled" title="接收端离线输出与实时打印" role="receiver" :recording="state?.receiverRecording" />
+      </div>
+    </div>
+    <WheelSignalGrid :frames="state?.history ?? []" />
+  </section>
 </template>
-<style scoped>
-.replay-panel::-webkit-scrollbar{width:11px}.replay-panel::-webkit-scrollbar-thumb{background:#9cb1cf;border-radius:8px}.table-scroll::-webkit-scrollbar{width:10px;height:10px}.table-scroll::-webkit-scrollbar-thumb{background:#afbed4;border-radius:8px}.replay-panel{max-width:1500px;margin:auto;padding:18px;color:#183066;height:calc(100vh - 135px);box-sizing:border-box;overflow-y:scroll;scrollbar-gutter:stable;scrollbar-color:#91a9cc #edf3fb}.heading{display:flex;justify-content:space-between;align-items:center;gap:20px}.heading h1{margin:0;font-size:28px}.heading p,.muted{color:#627393;font-size:14px;line-height:1.7}.state{border-radius:20px;background:#edf1f7;color:#637088;padding:9px 16px;white-space:nowrap;font-size:14px}.state.online{background:#e4f6ee;color:#14734e}.card,.metrics article{background:white;border:1px solid #e0e7f2;border-radius:12px;padding:22px;margin-bottom:18px}.card h2{font-size:20px;margin:0 0 16px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}.metrics article{margin:0;padding:18px}.metrics span{display:block;color:#627393;font-size:13px}.metrics b{display:block;font-size:23px;margin-top:10px;font-variant-numeric:tabular-nums}.form,.external{display:flex;gap:14px;align-items:end;flex-wrap:wrap}.form label{display:grid;gap:8px;font-size:14px}.form .check{display:flex;align-items:center;padding-bottom:10px}.external{margin-top:18px;font-size:14px;align-items:center}.external input[type=number]{width:95px}input,select{padding:9px;border:1px solid #c8d5e9;border-radius:6px;background:white;color:#183066;max-width:100%}button{padding:11px 16px;border:0;border-radius:6px;background:#1769ff;color:white;cursor:pointer}button:disabled{opacity:.45;cursor:default}.secondary{background:#eef4ff;color:#1758b3}.stop{background:#fff0ed;color:#b63d30}.error{padding:14px;background:#fff1ef;color:#a22b24;overflow-wrap:anywhere}.table-scroll{overflow:auto;max-height:350px;scrollbar-gutter:stable}thead{position:sticky;top:0;background:#f4f7fc;z-index:1}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}th,td{padding:11px 12px;border-bottom:1px solid #e5ebf4;white-space:nowrap}th{background:#f4f7fc;color:#617492;font-weight:500}td:nth-child(3){color:#075eab;font-variant-numeric:tabular-nums}td:last-child{font-family:ui-monospace,monospace;color:#667b98}.telemetry .heading h2{margin:0}.wire{max-height:330px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#101f36;color:#c6e4ff;padding:18px;border-radius:8px;font-size:12px}@media(max-width:1100px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.heading{flex-wrap:wrap}.replay-panel{padding:14px}.state{white-space:normal}}@media(max-width:600px){.card{padding:14px}.form{align-items:stretch}.form label{width:100%}.metrics b{font-size:18px}.heading h1{font-size:23px}}
-</style>

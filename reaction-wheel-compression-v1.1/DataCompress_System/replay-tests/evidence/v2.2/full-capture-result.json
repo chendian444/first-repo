@@ -1,0 +1,10 @@
+{
+  "runId": "b6e506cb-dd52-4a0f-bcd1-ce7dec2bf87d",
+  "sourceFrames": 4546,
+  "receiverFrames": 4546,
+  "all21FieldsExact": true,
+  "roleNames": [
+    "TX_20261130_193943_b6e506",
+    "RX_20261130_193944_b6e506"
+  ]
+}

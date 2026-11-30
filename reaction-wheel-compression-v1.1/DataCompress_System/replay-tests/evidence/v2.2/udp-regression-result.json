@@ -1,0 +1,11 @@
+{
+  "nativeRunId": "5c4348f1-55c4-4d12-95c7-d726e27769a9",
+  "nativeFrames": 90,
+  "native21FieldsExact": true,
+  "separateReceiver": true,
+  "missingReceiverRunId": "4c8747d9-653f-4f1d-809b-d7411e9a8f17",
+  "missingReceiverFailed": true,
+  "missingReceiverRetries": 4,
+  "legacyTaskId": "fd8f9534-d065-45eb-8e63-5fbb5af7461d",
+  "legacyFileRestoredExact": true
+}

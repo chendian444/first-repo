@@ -172,6 +172,7 @@ export interface TransmissionDashboard {
 }
 
 export interface StrategyDashboard {
+  compressionTrend?: { elapsedMillis: number; ratio: number; algorithm: string; level: number; totalMillis: number }[]
   realtime?: boolean
   task: TaskSummary
   compressionCurve: { ratio: number[]; totalTime: number[]; recommended: [number, number]; bestTime: number; labels?: string[]; basis?: string }

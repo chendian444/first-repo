@@ -1,0 +1,17 @@
+{
+  "runId": "552d4606-17d1-42fe-a510-781e3bf15161",
+  "fromCleanExtractedRelease": true,
+  "bothRoleScriptsReady": true,
+  "sourceFrames": 380,
+  "receiverFrames": 380,
+  "receiverColumns": 21,
+  "receiverCurves": 16,
+  "algorithm": "GZIP",
+  "level": 3,
+  "receiverFilename": "RX_20261130_195058_552d46.zip",
+  "dashboardTaskIdsMatch": true,
+  "browserErrors": [],
+  "offlineCSVRowsEach": 380,
+  "offlineAll21FieldsExact": true,
+  "restoredBy": "ordinal"
+}

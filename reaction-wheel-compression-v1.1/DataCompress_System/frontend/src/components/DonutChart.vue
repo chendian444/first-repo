@@ -10,7 +10,7 @@ let observer: ResizeObserver | undefined
 
 function render() {
   if (!el.value) return
-  const fontSizeOffset = el.value.closest('.app-shell') ? 4 : 0
+  const fontSizeOffset = 0
   chart ||= echarts.init(el.value)
   chart.setOption({
     animationDuration: 450,

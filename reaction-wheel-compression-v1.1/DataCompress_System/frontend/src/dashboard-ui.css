@@ -1,0 +1,230 @@
+/* Shared desktop layout for file transfers and live wheel telemetry. */
+:root { font-size: 16px; font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", Arial, sans-serif; }
+body { min-width: 1024px; }
+.app-shell { font-size: 15px; white-space: normal; }
+.app-shell *, .receiver-display-shell * { min-width: 0; }
+.brand { font-size: 22px; }
+.topbar { height: 66px; }
+.sidebar, .receiver-display-sidebar { width: 184px; top: 66px; }
+.nav-item { font-size: 16px; gap: 12px; padding: 0 12px; }
+.content-area, .receiver-display-area { height: auto; min-height: 100vh; padding: 82px 18px 24px 202px; overflow: visible; }
+.page-view, .transmission-page, .wheel-dashboard { width: 100%; max-width: none; margin: 0; height: auto; min-height: 0; }
+.panel { min-width: 0; border-color: #e1e8f3; border-radius: 10px; box-shadow: 0 3px 12px #143a7205; }
+.panel-title { min-height: 52px; padding: 0 18px; gap: 12px; }
+.panel-title h2, .strategy-page .panel-title h2 { font-size: 18px; line-height: 1.4; font-weight: 700; }
+.panel-title-main { min-width: 0; }
+.panel-title-right, .strategy-page .panel-title-right { font-size: 13px; white-space: nowrap; }
+.panel-title-icon { width: 20px; font-size: 21px; }
+.toast-message { font-size: 14px; white-space: normal; overflow-wrap: anywhere; }
+.transmission-page { display: grid; gap: 16px; }
+.transmission-layout { height: auto; min-height: 700px; display: grid; grid-template-columns: 280px minmax(0, 1fr) 248px; gap: 14px; align-items: stretch; }
+.transmission-layout > .toast-message { grid-column: 1 / -1; }
+.sender-panel, .receiver-panel { min-height: 0; height: auto; }
+.sender-panel { display: flex; flex-direction: column; }
+.task-form-head { padding: 12px 16px; font-size: 14px; }
+.sender-panel .task-form { display: grid; flex: 0 0 auto; max-height: none; overflow: visible; gap: 12px; padding: 0 16px 14px; }
+.sender-panel .task-form label { font-size: 14px; min-width: 0; }
+.sender-panel .task-form label > span { font-size: 13px; }
+.sender-panel .task-form input:not([type=radio]), .sender-panel .task-form select { width: 100%; height: 38px; border: 1px solid #d6e1ef; border-radius: 6px; padding: 0 10px; color: #233b68; background: #fff; font-size: 14px; }
+.sender-panel .task-form .file-select-row { margin: 0; }
+.sender-panel .file-pick-button { font-size: 13px; height: 36px; padding: 0 6px; }
+.sender-panel .ingress-action-row { gap: 5px; }
+.sender-panel .ingress-button { font-size: 12px; padding: 0 2px; }
+.sender-panel .control-mode-switch { gap: 6px; }
+.task-form .control-mode-switch label { min-height: 38px; padding: 7px 5px; }
+.sender-panel .config-list { position: static; padding: 14px 16px; margin: auto 0 0; display: grid; grid-template-columns: 80px minmax(0, 1fr); font-size: 13px; gap: 10px 8px; }
+.config-list dd { margin: 0; white-space: normal; overflow-wrap: anywhere; }
+.sender-panel .task-actions { position: static; margin: 0; padding: 14px 16px 16px; }
+.sender-panel .task-actions .primary-action { height: 42px; font-size: 15px; }
+.sender-panel .task-actions .sub-actions button { height: 36px; font-size: 14px; }
+.sender-source-link { color: #1769ff; font-size: 14px; text-decoration: none; align-self: center; text-align: center; }
+.receiver-panel > .receiver-section { padding: 16px 0; margin: 0 16px; flex: 0 0 auto; }
+.receiver-panel > .receiver-section h3 { font-size: 15px; margin-bottom: 12px; }
+.receiver-panel .receiver-services { flex: 1 1 auto; }
+.receiver-panel .service-row { font-size: 13px; gap: 6px; min-height: 36px; }
+.receiver-panel .service-row b { font-size: 12px; white-space: nowrap; }
+.receiver-status-item { display: grid; gap: 4px; padding: 8px 0; }
+.receiver-status-item span { font-size: 13px; }
+.receiver-status-item b { font-size: 13px; overflow-wrap: anywhere; }
+.receiver-connect-form { display: flex; flex-wrap: wrap; gap: 7px; }
+.receiver-connect-form input { flex: 1; width: 120px; height: 34px; font-size: 13px; }
+.receiver-connect-form button { font-size: 12px; height: 34px; }
+.receiver-panel .receiver-queue > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; min-height: 32px; }
+.receiver-panel .receiver-queue b { font-size: 13px; white-space: nowrap; }
+.route-panel { display: flex; flex-direction: column; min-width: 0; }
+.route-wireframe { flex: 1 1 auto; min-height: 390px; margin: 0 12px; overflow: hidden; }
+.route-wireframe .route-source-card { left: 12px; top: 22px; width: 142px; bottom: 90px; padding: 16px 10px; }
+.route-wireframe .route-source-card h3 { font-size: 15px; margin: 0 0 16px; }
+.route-wireframe .source-type-list { gap: 12px; }
+.route-wireframe .source-type-list article { min-height: 40px; gap: 6px; padding: 5px; font-size: 12px; }
+.route-wireframe .source-icon.has-image { width: 23px; height: 23px; }
+.route-wireframe .route-main-flow { left: 172px; right: 14px; top: 50px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; align-items: stretch; }
+.route-wireframe .route-arrow { display: none; }
+.route-wireframe .route-step { padding: 18px 5px 12px; min-width: 0; min-height: 224px; }
+.route-wireframe .route-step strong { font-size: 15px; line-height: 1.5; }
+.route-wireframe .route-step > span { font-size: 12px; line-height: 1.6; margin-top: 8px; min-height: 42px; }
+.route-wireframe .route-step-icon { width: 40px; height: 46px; margin-bottom: 12px; }
+.route-wireframe .route-step.network .route-step-icon.has-image { width: 44px; height: 48px; }
+.route-wireframe .route-step em { font-size: 12px; min-height: 28px; margin-top: 10px; }
+.route-wireframe .route-monitor-card { min-height: 58px; width: 270px; bottom: 14px; padding: 8px 12px; }
+.route-wireframe .route-monitor-card strong { font-size: 15px; }
+.route-wireframe .route-monitor-card span { font-size: 12px; }
+.route-wireframe .route-feedback-vertical { top: 280px; bottom: 43px; }
+.route-wireframe .route-feedback-horizontal { bottom: 43px; }
+.link-metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 12px; gap: 8px; }
+.transmission-page .link-metric-grid article { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 12px; min-height: 74px; }
+.transmission-page .link-metric-grid article span { font-size: 12px; }
+.transmission-page .link-metric-grid article b { font-size: 22px; white-space: nowrap; }
+.progress-section { padding: 0 12px 14px; grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)); gap: 8px; }
+.progress-main { grid-column: 1 / -1; padding: 10px 12px; }
+.progress-stat { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 12px; gap: 8px; }
+.progress-stat span { font-size: 12px; }
+.progress-stat b, .progress-stat.highlight-stat b { font-size: 23px; line-height: 1.3; white-space: normal; }
+.progress-stat b em { font-size: 12px; }
+.stage-list { gap: 4px; }
+.stage-list span { font-size: 12px; }
+.monitor-metrics-panel { height: auto; min-height: 0; }
+.monitor-metrics-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.section-heading h2 { font-size: 18px; }
+.section-heading label { font-size: 12px; }
+.monitor-metrics-grid .kpi-card { min-height: 90px; padding: 14px; }
+.monitor-metrics-grid .kpi-card small { font-size: 13px; }
+.monitor-metrics-grid .kpi-card strong { font-size: 24px; overflow-wrap: anywhere; }
+.strategy-page { display: block; height: auto; }
+.strategy-grid { display: grid; height: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; gap: 16px; align-items: stretch; }
+.strategy-chart-panel { display: flex; flex-direction: column; height: auto; min-height: 0; padding: 0 0 16px; }
+.strategy-chart-panel .panel-title { flex: 0 0 52px; }
+.strategy-chart-panel .chart { flex: 0 0 330px; height: 330px !important; padding: 0 10px; }
+.strategy-chart-panel .network-prediction-module { flex: 1 1 auto; min-height: 330px; }
+.network-chart-wrap { min-height: 250px; max-height: 300px; }
+.forecast-metrics, .chart-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 8px 14px 0; padding: 14px 0; gap: 0; }
+.forecast-metrics > div, .chart-summary-grid > div { padding: 0 12px; min-width: 0; }
+.forecast-metrics span, .chart-summary-grid span { font-size: 12px; line-height: 1.5; }
+.forecast-metrics b, .chart-summary-grid b { font-size: 15px; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+.recommendation-panel, .task-queue-panel { min-height: 0; height: auto; }
+.recommend-row { grid-template-columns: 28px 116px minmax(0, 1fr); padding: 0 12px; font-size: 14px; min-height: 44px; }
+.recommend-row strong { padding-left: 12px; font-size: 14px; overflow-wrap: anywhere; }
+.strategy-task-table-wrap { min-height: 200px; max-height: 320px; }
+.strategy-task-table th, .strategy-task-table td { font-size: 13px; padding: 12px 10px; }
+.strategy-task-table td:first-child { max-width: 230px; }
+.strategy-task-table .task-name-button { text-align: left; overflow-wrap: anywhere; white-space: normal; }
+.effect-page { display: block; height: auto; }
+.effect-layout { display: grid; height: auto; grid-template-areas: none; grid-template-columns: minmax(0, 1.6fr) minmax(330px, .9fr); grid-template-rows: auto; gap: 16px; align-items: start; }
+.effect-layout > * { grid-area: auto; }
+.effect-side-stack > .panel { grid-area: auto; }
+.effect-analysis-shell { display: grid; height: auto; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; grid-template-areas: "delay delay" "delaytable additional"; gap: 14px; padding: 12px; }
+.effect-analysis-shell .delay-panel { grid-area: delay; min-height: 0; }
+.effect-analysis-shell .delay-panel .donut-compare { grid-template-columns: minmax(0, 1fr) 42px minmax(0, 1fr); padding: 8px 10px 0; }
+.effect-analysis-shell .delay-panel .donut-area .donut-chart { height: 240px !important; min-height: 240px; flex: 0 0 240px; }
+.file-info-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px 16px; }
+.file-info-row div { gap: 6px; }
+.file-info-row span { font-size: 12px; }
+.file-info-row b { font-size: 13px; overflow-wrap: anywhere; white-space: normal; }
+.donut-area h3 { font-size: 14px; }
+.compare-arrow { font-size: 34px; gap: 6px; }
+.effect-analysis-shell .delay-table-panel, .effect-analysis-shell .additional-panel { min-height: 0; height: auto; }
+.effect-analysis-shell .delay-table { table-layout: auto; }
+.effect-analysis-shell .delay-table th, .effect-analysis-shell .delay-table td { padding: 12px 10px; font-size: 13px; white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+.effect-analysis-shell .delay-table td:first-child { font-size: 13px; }
+.effect-analysis-shell .additional-row { margin: 10px 12px; min-height: 76px; font-size: 13px; gap: 8px; }
+.effect-analysis-shell .additional-row b { font-size: 22px; }
+.effect-side-stack { display: grid; height: auto; grid-template-rows: auto auto; gap: 16px; align-self: start; }
+.effect-side-stack .conclusion-panel { min-height: 0; }
+.effect-side-stack .conclusion-cards { gap: 12px; margin: 14px; }
+.effect-side-stack .conclusion-cards > article { padding: 18px 14px; min-height: 95px; }
+.effect-side-stack .conclusion-cards > article > span { font-size: 32px; }
+.effect-side-stack .conclusion-cards strong { font-size: 29px; }
+.effect-side-stack .conclusion-cards small { font-size: 14px; }
+.effect-side-stack .conclusion-panel footer { font-size: 12px; gap: 12px; flex-wrap: wrap; padding: 14px; }
+.effect-side-stack .network-status-panel { display: block; min-height: 0; height: auto; }
+.effect-side-stack .network-status-panel .stable-banner { min-height: 48px; margin: 12px 14px; }
+.stable-banner strong { font-size: 15px; }
+.network-metrics { margin: 12px 14px; }
+.network-metrics span { font-size: 12px; }
+.network-metrics b { font-size: 21px; }
+.mini-chart-title { margin: 14px 18px 0; font-size: 14px; }
+.effect-side-stack .network-status-panel .chart { height: 240px !important; min-height: 240px; margin: 0 6px 6px; width: calc(100% - 12px); flex: none; }
+.chart-y-title { top: 9px; left: 14px; font-size: 12px; font-weight: 500; }
+.line-chart-shell { min-width: 0; flex-shrink: 0; }
+.line-chart-canvas { height: 100%; width: 100%; }
+/* Wheel dashboards share the receiver/file dashboard typography and panel treatment. */
+.wheel-dashboard { display: grid; gap: 16px; color: #183066; }
+.telemetry-page-heading { display: flex; justify-content: space-between; align-items: center; min-height: 36px; }
+.telemetry-page-heading h1 { font-size: 23px; margin: 0; font-weight: 700; }
+.telemetry-state { display: inline-flex; border-radius: 6px; background: #e8edf5; color: #697b95; padding: 7px 12px; font-size: 13px; font-weight: 700; }
+.telemetry-state.online { background: #e5f8ef; color: #08a956; }
+.wheel-config-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 18px; }
+.wheel-config-grid label { display: grid; gap: 9px; color: #536684; font-size: 13px; }
+.wheel-config-grid input, .wheel-config-grid select { min-width: 0; width: 100%; height: 38px; border: 1px solid #d4dfed; border-radius: 6px; background: white; padding: 0 10px; color: #203964; font-size: 14px; }
+.wheel-config-actions { display: flex; align-items: center; gap: 12px; padding: 0 18px 18px; }
+.inline-check { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; white-space: nowrap; }
+.action-spacer { flex: 1; }
+.ui-button { border: 1px solid #d6e1ef; border-radius: 6px; min-height: 38px; padding: 0 16px; color: #31517f; background: #fff; font-size: 14px; }
+.ui-button.primary { background: #1769ff; border-color: #1769ff; color: white; }
+.ui-button.danger { color: #bb4b45; border-color: #eed8d6; background: #fff7f6; }
+.telemetry-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.telemetry-kpis article { padding: 17px 18px; background: #fff; border: 1px solid #e1e8f3; border-radius: 9px; }
+.telemetry-kpis span { font-size: 13px; color: #6b7d98; display: block; }
+.telemetry-kpis b { font-size: 25px; color: #17386b; display: block; margin-top: 9px; font-variant-numeric: tabular-nums; }
+.telemetry-kpis em { font-size: 14px; color: #74849d; font-style: normal; }
+.telemetry-workspace { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.telemetry-table-panel { overflow: visible; }
+.telemetry-table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 14px; }
+.telemetry-table thead { position: static; }
+.telemetry-table th { text-align: left; background: #f2f6fc; color: #607692; font-weight: 600; }
+.telemetry-table th, .telemetry-table td { padding: 10px 14px; height: 39px; line-height: 19px; border-bottom: 1px solid #e8eef6; white-space: nowrap; }
+.telemetry-table tbody tr:last-child td { border-bottom: 0; }
+.telemetry-table tbody tr:nth-child(even) { background: #fbfcff; }
+.telemetry-table td:nth-child(3) { color: #1266cf; font-weight: 700; font-variant-numeric: tabular-nums; }
+.telemetry-table td:first-child { color: #657c9e; font-size: 12px; }
+.telemetry-table td:last-child { font: 12px ui-monospace, Consolas, monospace; color: #6a80a0; }
+.telemetry-side-stack { display: grid; gap: 16px; }
+.wheel-session-panel dl { margin: 0; padding: 6px 18px; }
+.wheel-session-panel dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid #edf1f7; font-size: 13px; }
+.wheel-session-panel dl > div:last-child { border-bottom: 0; }
+.wheel-session-panel dt { color: #71819b; }
+.wheel-session-panel dd { margin: 0; color: #294675; font-weight: 600; overflow-wrap: anywhere; }
+.wheel-session-panel nav { display: flex; gap: 18px; padding: 10px 18px 16px; }
+.wheel-session-panel a { color: #1769ff; font-size: 14px; text-decoration: none; }
+.record-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 18px; color: #70839f; font-size: 12px; }
+.record-toolbar b { color: #294674; font-variant-numeric: tabular-nums; }
+.record-download { margin-left: auto; padding: 6px 9px; border: 1px solid #cfe0fb; border-radius: 5px; color: #1769ff; background: #f3f7ff; text-decoration: none; font-size: 12px; }
+.record-log { margin: 0 14px 14px; padding: 12px; border-radius: 7px; background: #0e2444; color: #c4d7f1; font: 12px/28px ui-monospace, Consolas, monospace; overflow: hidden; }
+.record-log-line { display: grid; grid-template-columns: 62px 48px minmax(0, 1fr); column-gap: 7px; height: 28px; }
+.record-log-line time { color: #7fa3cc; }
+.record-log-line b { font-size: 11px; font-weight: 500; color: #61d9bd; }
+.record-log-line span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.log-empty { padding: 20px 0; text-align: center; color: #8ca8cb; }
+.record-history { padding: 0 18px 12px; }
+.record-history-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.record-history-title h3 { margin: 0; font-size: 14px; }
+.record-history-title button { border: 0; background: transparent; color: #1769ff; padding: 4px; font-size: 12px; }
+.record-history-item { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; text-decoration: none; border-bottom: 1px solid #edf1f7; font-size: 12px; }
+.record-history-item span { color: #5b7192; overflow-wrap: anywhere; }
+.record-history-item b { color: #1769ff; font-weight: 500; flex-shrink: 0; }
+.history-empty { color: #8695ae; font-size: 13px; padding: 12px 0; }
+.telemetry-section-title { display: flex; justify-content: space-between; align-items: center; margin: 5px 0 14px; }
+.telemetry-section-title h2 { font-size: 19px; margin: 0; }
+.telemetry-section-title b { font-size: 13px; font-weight: 500; color: #7085a2; }
+.signal-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.signal-card .panel-title { min-height: 45px; padding: 0 13px; }
+.signal-card .panel-title h2 { font-size: 14px; }
+.signal-card .line-chart-shell { height: 205px !important; min-height: 205px; }
+.receiver-display-page { min-height: 0; grid-template-rows: auto auto; }
+.receiver-display-sidebar .nav-item { cursor: pointer; }
+@media (min-width: 1800px) { .transmission-layout { grid-template-columns: 300px minmax(0, 1fr) 270px; } .route-wireframe .route-main-flow { left: 208px; } .route-wireframe .route-source-card { width: 170px; } }
+@media (max-width: 1400px) { .transmission-layout { grid-template-columns: 260px minmax(0, 1fr); } .transmission-layout .receiver-panel { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .transmission-layout .receiver-panel .panel-title { grid-column: 1 / -1; } .receiver-panel .receiver-services { border-left: 1px solid #edf1f7; padding-left: 16px; } .telemetry-workspace { grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr); } .telemetry-table th, .telemetry-table td { padding-left: 8px; padding-right: 8px; font-size: 13px; } .signal-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1200px) { .telemetry-workspace { grid-template-columns: 1fr; } .effect-layout { grid-template-columns: 1fr; } .effect-side-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); } .effect-side-stack .network-status-panel { min-width: 0; } .signal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .monitor-metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .strategy-grid { grid-template-columns: 1fr; } }
+
+.transmission-layout { height: calc(100vh - 244px); min-height: 700px; }
+.sender-panel .task-form { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.sender-panel .config-list, .sender-panel .task-actions { flex: 0 0 auto; }
+.route-wireframe { min-height: 300px; }
+.route-wireframe .route-main-flow { top: 30px; }
+.route-wireframe .route-step { min-height: 190px; }
+.route-wireframe .route-step em { white-space: nowrap; }
+.route-wireframe .route-feedback-vertical { top: 220px; }
+.strategy-chart-panel .chart { flex-basis: 375px; height: 375px !important; }
+.strategy-chart-panel .network-prediction-module { min-height: 375px; height: 375px; flex: 0 0 375px; }
+.forecast-metrics b, .chart-summary-grid b { font-size: 14px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+@media (max-width: 1400px) { .transmission-layout { height: auto; grid-template-rows: 720px auto; } }
