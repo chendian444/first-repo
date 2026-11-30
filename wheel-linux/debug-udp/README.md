@@ -41,6 +41,24 @@ python source.py demo --hz 30 --seconds 10 --host 127.0.0.1 --port 9010
 
 Windows用已确认版本的python/py；Rocky使用现有Python3.11虚拟环境。浏览器查看http://127.0.0.1:9030（接收遥测表）、9031（压缩端）。标为synthetic的演示输入不是实机。按Ctrl+C停止；停止时尾窗只保留源日志，不立即补发短窗口。空窗仍每秒发送sample_count=0，接收端保留最后有效显示并在2.5秒后标陈旧，不填零伪造样本。
 
+### Windows页面打不开且报SyntaxError
+
+如果报错箭头指向service.py中的print(f'...')，说明启动时使用的解释器不能解析f-string（常见为Python2或Python3.5及以前），服务尚未启动。使用Python3.10以上版本；不要只删除f字符来绕过错误。
+
+2026-11-30启动修订：三个BAT改用同目录run-python.bat，优先检查本地.venv，再通过py启动器及PATH寻找符合版本的Python。窗口会打印实际解释器路径和版本；没有合适版本则明确退出，不再直接调用旧python。必须一起更新四个BAT。此处已检查脚本内容，尚未在真实Windows cmd环境执行。
+
+在Windows PowerShell进入解压后的debug-udp目录，运行：
+
+```powershell
+py -0p
+py -3.11 --version
+py -3.11 .\service.py receive --udp-port 9020 --web-port 9030
+```
+
+若已安装3.10、3.12等版本，将3.11替换为实际版本；若py不存在或没有合适版本，安装[官方Windows Python3.11](https://www.python.org/downloads/windows/)，安装时启用Python Launcher，再重新打开BAT。无须卸载其他项目用的旧Python。接收端应打印receive: UDP 127.0.0.1:9020; web http://127.0.0.1:9030；保持窗口打开，再访问网页。即使relay/demo未启动，接收端网页也应能访问。重复启动可能出现WinError10048，需先关闭自己之前打开的接收端，勿随意终止其他程序。
+
+若服务是在Rocky运行，Windows的127.0.0.1不指向Rocky；使用后文SSH转发后访问Windows19030。
+
 源串口已经改为USB下行、硬件此前出现供电故障时，先使用上述模拟验证，不发起立动作；确认硬件修复后再接实机。
 
 ## 图1字段映射
