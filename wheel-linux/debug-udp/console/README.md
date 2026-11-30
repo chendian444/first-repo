@@ -192,4 +192,3 @@ STM32 USART2_TX(PA2) --921600--> ESP32 GPIO1 --UDP JSON 30Hz--> PC :8008 (Flask)
   - 表头：`iso_time,ts_ms,seq,age_ms,valid,gx,gy,gz,ax,ay,m1,m2,m3,iq1,iq2,iq3,pid1,pid2,pid3,rcx,rcy`
   - 目录可在页面修改，点「保存目录」记在本页 localStorage，开始录制时生效
 - 相关接口：`GET /api/mon`、`POST /api/mon/rec/start {"dir":"..."}`、`POST /api/mon/rec/stop`
-

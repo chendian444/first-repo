@@ -1,0 +1,3 @@
+captures/*.jsonl -text -diff
+captures/*.pcap binary
+captures/*.md -text -diff
