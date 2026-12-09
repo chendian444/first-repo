@@ -26,7 +26,8 @@ public class WheelReplayService {
     private final ScheduledExecutorService clock=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"wheel-replay-1hz");t.setDaemon(true);return t;});
     private DatagramSocket ingress,receiver,liveSocket;private volatile boolean closing;
     private String liveSource="";private long liveBoot,lastLiveSeq=-1,lastLiveUp;
-    private final Map<String,List<WheelCapture.Row>> captures=new HashMap<>();
+    private final WheelCaptureStore captures;
+    private WheelCaptureStore.Entry sourceCapture;
     private Config desired=new Config("DEFLATE",6,"JSONL","FIXED30",false,true,"127.0.0.1",19031,"REPLAY","0.0.0.0",8008);
     private volatile String run="";private String phase="IDLE",error="";
     private final List<JsonNode> pending=new ArrayList<>();private final Deque<JsonNode> history=new ArrayDeque<>(),packetHistory=new ArrayDeque<>();
@@ -36,8 +37,8 @@ public class WheelReplayService {
     private long packetSeq,startedMs,windowStart,sourceEndNanos,nextFlushNanos;private double compressMs,lastIntervalMs;private long lastRxNanos;
     private volatile boolean sourceFinished;private boolean stopRequested;private Future<?> producer;private ScheduledFuture<?> tick;
     public WheelReplayService(ObjectMapper mapper,AlgorithmRegistry registry,
-       @Value("${wheel.replay.input-port:19020}")int inputPort,@Value("${wheel.replay.receive-port:19021}")int receivePort,TransferTaskService transfers,WheelRecordingService recordings,@Value("${wheel.runtime.role:sender}")String role,@Value("${wheel.receiver.bind:0.0.0.0}")String receiveBind){
-        this.mapper=mapper;this.registry=registry;this.codec=new WheelReplayCodec(mapper,registry);this.inputPort=inputPort;this.receivePort=receivePort;this.transfers=transfers;this.recordings=recordings;this.runtimeRole=role;this.receiveBind=receiveBind;
+       @Value("${wheel.replay.input-port:19020}")int inputPort,@Value("${wheel.replay.receive-port:19021}")int receivePort,TransferTaskService transfers,WheelRecordingService recordings,@Value("${wheel.runtime.role:sender}")String role,@Value("${wheel.receiver.bind:0.0.0.0}")String receiveBind,WheelCaptureStore captures){
+        this.mapper=mapper;this.registry=registry;this.codec=new WheelReplayCodec(mapper,registry);this.inputPort=inputPort;this.receivePort=receivePort;this.transfers=transfers;this.recordings=recordings;this.runtimeRole=role;this.receiveBind=receiveBind;this.captures=captures;this.desired=withCapture(desired,captures.selected());
     }
     @PostConstruct public void open() throws Exception {
         ingress=new DatagramSocket(new InetSocketAddress("127.0.0.1",inputPort));
@@ -47,27 +48,38 @@ public class WheelReplayService {
         if(runtimeRole.equals("receiver"))phase="LISTENING";
         io.submit(this::receiveInput);io.submit(this::receiveOutput);
     }
-    public synchronized Map<String,Object> options(){
+    public synchronized Map<String,Object> options()throws java.io.IOException{
         List<Map<String,Object>> algorithms=new ArrayList<>();
         for(String name:WheelReplayCodec.ALGORITHMS){var a=registry.require(name);algorithms.add(Map.of("name",name,"minLevel",a.minLevel(),"maxLevel",name.equals("LZMA")?6:a.maxLevel(),"defaultLevel",a.defaultLevel(),"supportsLevel",a.supportsLevel()));}
-        return Map.of("algorithms",algorithms,"captures",List.of("JSONL","PCAP"),"sourceHz",30,"outputHz",1,"inputPort",ingress.getLocalPort(),"receivePort",receiver.getLocalPort(),"runtimeRole",runtimeRole);
+        return Map.of("algorithms",algorithms,"captures",List.of("JSONL","PCAP"),"sourceHz",30,"outputHz",1,"inputPort",ingress.getLocalPort(),"receivePort",receiver.getLocalPort(),"runtimeRole",runtimeRole,"captureFiles",captures.list(),"maxCaptureBytes",WheelCapture.MAX_BYTES);
     }
     private boolean active(){return List.of("RUNNING","DRAINING","STOPPING").contains(phase);}
     public synchronized Config configure(Config c){
         if(c==null)throw new IllegalArgumentException("缺少配置");if(!List.of("MANUAL","AUTO").contains(c.strategyMode()))throw new IllegalArgumentException("需要AUTO/MANUAL策略模式");codec.validate(c.algorithm(),c.level());
         if(!List.of("REPLAY","LIVE_UDP").contains(c.sourceMode()) || c.listenHost()==null || !c.listenHost().matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}") || Arrays.stream(c.listenHost().split("\\.")).anyMatch(s->Integer.parseInt(s)>255) || c.listenPort()<1024 || c.listenPort()>65535 || c.listenPort()==ingress.getLocalPort() || c.listenPort()==receiver.getLocalPort())throw new IllegalArgumentException("数据源/UDP监听地址或端口无效");
-        if(!List.of("JSONL","PCAP").contains(c.capture()) || !List.of("FIXED30","CAPTURE_TIME").contains(c.timing()))throw new IllegalArgumentException("抓包/时序选项无效");
+        if(!captures.contains(c.capture()) || !List.of("FIXED30","CAPTURE_TIME").contains(c.timing()))throw new IllegalArgumentException("抓包/时序选项无效");
         if(c.udpHost()==null || !c.udpHost().matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}") || Arrays.stream(c.udpHost().split("\\.")).anyMatch(s->Integer.parseInt(s)>255) || c.udpPort()<1024 || c.udpPort()>65535)throw new IllegalArgumentException("需要有效IPv4和1024~65535端口");
         if(c.externalEnabled() && c.udpPort()==ingress.getLocalPort() && c.udpHost().equals("127.0.0.1"))throw new IllegalArgumentException("外发目标不能是源输入端口");
         if(c.externalEnabled() && c.sourceMode().equals("LIVE_UDP") && c.udpPort()==c.listenPort() && (c.udpHost().equals("127.0.0.1") || c.udpHost().equals(c.listenHost())))throw new IllegalArgumentException("外发目标不能回送到实物输入端口");
         if(active() && (!c.sourceMode().equals(desired.sourceMode()) || !c.listenHost().equals(desired.listenHost()) || c.listenPort()!=desired.listenPort() || !c.capture().equals(desired.capture()) || !c.timing().equals(desired.timing()) || c.loop()!=desired.loop()))throw new IllegalArgumentException("运行中可修改算法、等级和接收目标；数据源配置请先停止");
+        try{if(c.sourceMode().equals("REPLAY"))captures.select(c.capture());}catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
         desired=c;return desired;
+    }
+    private static Config withCapture(Config c,String id){return new Config(c.algorithm(),c.level(),id,c.timing(),c.loop(),c.externalEnabled(),c.udpHost(),c.udpPort(),"REPLAY",c.listenHost(),c.listenPort(),c.strategyMode());}
+    public synchronized WheelCaptureStore.Entry uploadCapture(String name,byte[] bytes)throws java.io.IOException {
+        if(runtimeRole.equals("receiver"))throw new IllegalArgumentException("请在发送端上传抓包文件");
+        if(active())throw new IllegalArgumentException("请先停止当前传输，再上传抓包");
+        var entry=captures.upload(name,bytes);captures.select(entry.id());desired=withCapture(desired,entry.id());if(!entry.hasCaptureTime())desired=new Config(desired.algorithm(),desired.level(),desired.capture(),"FIXED30",desired.loop(),desired.externalEnabled(),desired.udpHost(),desired.udpPort(),desired.sourceMode(),desired.listenHost(),desired.listenPort(),desired.strategyMode());return entry;
     }
     public synchronized Map<String,Object> start() throws Exception {
         if(runtimeRole.equals("receiver"))throw new IllegalArgumentException("接收端不启动数据源，请在发送端启动");
         if(active())throw new IllegalArgumentException("回放已经运行");
-        List<WheelCapture.Row> rows=captures.get(desired.capture());
-        if(desired.sourceMode().equals("REPLAY") && rows==null){rows=WheelCapture.load(mapper,desired.capture());captures.put(desired.capture(),rows);}
+        List<WheelCapture.Row> rows=null;
+        if(desired.sourceMode().equals("REPLAY")){
+            var parsed=captures.load(desired.capture());
+            if(desired.timing().equals("CAPTURE_TIME") && !parsed.hasCaptureTime())throw new IllegalArgumentException("该文件没有完整抓包时间戳，请选择30 Hz时序");
+            rows=parsed.rows();sourceCapture=captures.describe(desired.capture());
+        }else sourceCapture=null;
         if(desired.sourceMode().equals("LIVE_UDP"))liveSocket=new DatagramSocket(new InetSocketAddress(desired.listenHost(),desired.listenPort()));
         if(tick!=null)tick.cancel(false);
         run=UUID.randomUUID().toString();String id=run;transfers.openRealtimeSession(id,desired.sourceMode(),"udp://"+(desired.sourceMode().equals("LIVE_UDP")?desired.listenHost()+":"+desired.listenPort():"127.0.0.1:"+ingress.getLocalPort()),(desired.externalEnabled()?desired.udpHost()+":"+desired.udpPort():"127.0.0.1:"+receiver.getLocalPort()));recordings.begin("sender",id);phase="RUNNING";error="";pending.clear();history.clear();packetHistory.clear();inputIds.clear();packetIds.clear();latest=null;lastPacket=null;
@@ -76,8 +88,8 @@ public class WheelReplayService {
         inflight=0;sourceFinished=false;stopRequested=false;liveSource="";liveBoot=0;lastLiveSeq=-1;startedMs=windowStart=System.currentTimeMillis();Config sourceConfig=desired;List<WheelCapture.Row> data=rows;
         nextFlushNanos=System.nanoTime()+1000000000L;
         tick=clock.schedule(()->flush(id),1,TimeUnit.SECONDS);
-        DatagramSocket live=liveSocket;
-        producer=desired.sourceMode().equals("LIVE_UDP")?io.submit(()->receiveLive(id,live)):io.submit(()->produce(id,data,sourceConfig));return status();
+        DatagramSocket live=liveSocket;WheelCaptureStore.Entry captureSnapshot=sourceCapture;
+        producer=desired.sourceMode().equals("LIVE_UDP")?io.submit(()->receiveLive(id,live)):io.submit(()->produce(id,data,sourceConfig,captureSnapshot));return status();
     }
     public synchronized Map<String,Object> stop(){
         if(active()){stopRequested=true;phase="STOPPING";if(liveSocket!=null)liveSocket.close();if(producer!=null)producer.cancel(true);sourceFinished=true;sourceEndNanos=System.nanoTime();}
@@ -113,7 +125,7 @@ public class WheelReplayService {
         }catch(Exception e){synchronized(this){if(id.equals(run) && !stopRequested && !closing)fail(e);}}
         finally{socket.close();}
     }
-    private void produce(String id,List<WheelCapture.Row> rows,Config c){
+    private void produce(String id,List<WheelCapture.Row> rows,Config c,WheelCaptureStore.Entry capture){
         long ordinal=0;int loop=0;
         try(DatagramSocket tx=new DatagramSocket()){
             do{
@@ -124,7 +136,9 @@ public class WheelReplayService {
                     while((remaining=base+delay-System.nanoTime())>0){LockSupport.parkNanos(Math.min(remaining,10000000));if(Thread.currentThread().isInterrupted() || !id.equals(run))return;}
                     if(Thread.currentThread().isInterrupted() || !id.equals(run))return;
                     ObjectNode frame=mapper.createObjectNode().put("schema","cubli.replay.source.v2").put("runId",id).put("origin","REPLAY").put("ordinal",ordinal++).put("loopIndex",loop)
-                        .put("captureIndex",index).put("captureUnixMs",row.captureMs());frame.set("status",row.status());
+                        .put("replayElapsedMs",c.timing().equals("FIXED30")?Math.round((ordinal-1)*1000.0/30):loop*(rows.get(rows.size()-1).captureMs()-rows.get(0).captureMs()+33)+row.captureMs()-rows.get(0).captureMs())
+                        .put("captureIndex",index).put("captureId",c.capture()).put("captureName",capture.name());
+                    if(capture.hasCaptureTime())frame.put("captureUnixMs",row.captureMs());else frame.putNull("captureUnixMs");frame.set("status",row.status());
                     byte[] bytes=mapper.writeValueAsBytes(frame);tx.send(new DatagramPacket(bytes,bytes.length,InetAddress.getLoopbackAddress(),ingress.getLocalPort()));
                     synchronized(this){if(id.equals(run)){sourceSent++;sourceBytes+=mapper.writeValueAsBytes(row.status()).length;}}
                 }
@@ -249,7 +263,7 @@ public class WheelReplayService {
         s.put("latest",latest);s.put("lastPacket",lastPacket);s.put("packetHistory",List.copyOf(packetHistory));s.put("history",List.copyOf(history));s.put("lastPacketAgeMs",lastPacketAt==0?null:now-lastPacketAt);
         boolean usable=latest!=null && latest.path("status").path("valid").asBoolean() && latest.path("status").path("age_ms").asLong()>=0 && latest.path("status").path("age_ms").asLong()<200;
         s.put("sourceValid",usable);s.put("online",usable && now-latestAt<2500);s.put("inputPort",ingress==null?inputPort:ingress.getLocalPort());s.put("receivePort",receiver==null?receivePort:receiver.getLocalPort());
-        s.put("sourceCaptureFrames",captures.getOrDefault(desired.capture(),List.of()).size());return s;
+        s.put("sourceCaptureFrames",sourceCapture==null?0:sourceCapture.frames());s.put("sourceCapture",sourceCapture);return s;
     }
     @PreDestroy public void close(){closing=true;run="closed";if(liveSocket!=null)liveSocket.close();if(ingress!=null)ingress.close();if(receiver!=null)receiver.close();if(producer!=null)producer.cancel(true);clock.shutdownNow();io.shutdownNow();}
 }

@@ -1,0 +1,79 @@
+{
+  "syntheticTestInputs": true,
+  "fromExtractedRelease": true,
+  "invalidUploadsDoNotReplaceSelection": true,
+  "uploadBlockedWhileRunning": true,
+  "receiverRejectsUploads": true,
+  "refreshKeepsSelection": true,
+  "filesInSelector": 6,
+  "runs": [
+    {
+      "file": "新的测试抓包.jsonl",
+      "captureId": "upload:86fef6fa-a14d-435c-b682-b23ff61f6c63",
+      "runId": "8901f402-8566-46ca-946d-00735521e3e8",
+      "sourceFrames": 90,
+      "receivedFrames": 90,
+      "all21FieldsExact": true,
+      "algorithm": "GZIP",
+      "level": 3,
+      "timing": "FIXED30",
+      "packets": 3,
+      "offlineCSVRowsEach": 90,
+      "offlineAll21FieldsExact": true,
+      "restoredBy": "ordinal"
+    },
+    {
+      "file": "mixed-traffic.pcap",
+      "captureId": "upload:0b8af858-3986-4722-8feb-0eb4a6ce5056",
+      "runId": "59b2b9bd-5ceb-47f0-b09e-4455deaa500d",
+      "sourceFrames": 90,
+      "receivedFrames": 90,
+      "all21FieldsExact": true,
+      "algorithm": "DEFLATE",
+      "level": 6,
+      "timing": "CAPTURE_TIME",
+      "packets": 3,
+      "offlineCSVRowsEach": 90,
+      "offlineAll21FieldsExact": true,
+      "restoredBy": "ordinal"
+    },
+    {
+      "file": "wireshark-traffic.pcapng",
+      "captureId": "upload:392c5f7f-8cbe-44d8-876b-d0116db3651f",
+      "runId": "fdf8a07d-8305-46be-b55a-2004cdd22015",
+      "sourceFrames": 90,
+      "receivedFrames": 90,
+      "all21FieldsExact": true,
+      "algorithm": "BZIP2",
+      "level": 3,
+      "timing": "CAPTURE_TIME",
+      "packets": 3,
+      "offlineCSVRowsEach": 90,
+      "offlineAll21FieldsExact": true,
+      "restoredBy": "ordinal"
+    },
+    {
+      "file": "native-status.ndjson",
+      "captureId": "upload:b4114079-17f0-4ce5-99ce-ce1cd2b99d29",
+      "runId": "0cd34941-7afd-4307-9654-eeabdcc5e69f",
+      "sourceFrames": 90,
+      "receivedFrames": 90,
+      "all21FieldsExact": true,
+      "algorithm": "LZMA",
+      "level": 1,
+      "timing": "FIXED30",
+      "packets": 3,
+      "offlineCSVRowsEach": 90,
+      "offlineAll21FieldsExact": true,
+      "restoredBy": "ordinal"
+    }
+  ],
+  "lastCaptureId": "upload:b4114079-17f0-4ce5-99ce-ce1cd2b99d29",
+  "browserErrors": [],
+  "restart": {
+    "selectionRestored": true,
+    "uploadedFilesRestored": 4,
+    "replayedFrames": 90,
+    "all21FieldsExact": true
+  }
+}

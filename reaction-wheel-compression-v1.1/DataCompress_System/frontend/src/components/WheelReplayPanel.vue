@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import PanelTitle from '@/components/PanelTitle.vue'
 import WheelHistoryPanel from '@/components/WheelHistoryPanel.vue'
 import WheelRecordPanel from '@/components/WheelRecordPanel.vue'
@@ -7,7 +7,13 @@ import WheelTelemetryTable from '@/components/WheelTelemetryTable.vue'
 import WheelSignalGrid from '@/components/WheelSignalGrid.vue'
 import { useWheelReplay } from '@/composables/useWheelReplay'
 import { compressionRatio, phaseLabel } from '@/utils/wheel-telemetry'
-const { state, settings, algorithms, active, algorithm, levels, error, busy, act, chooseAlgorithm } = useWheelReplay()
+const { state, settings, algorithms, active, algorithm, levels, error, busy, act, chooseAlgorithm, captureFiles, selectedCapture, uploadMessage, uploading, uploadCapture } = useWheelReplay()
+const captureInput = ref<HTMLInputElement | null>(null)
+async function chooseCapture(event: Event) {
+  const input = event.target as HTMLInputElement, file = input.files?.[0]
+  if (file) await uploadCapture(file)
+  input.value = ''
+}
 const packet = computed(() => state.value?.lastPacket)
 </script>
 <template>
@@ -17,11 +23,17 @@ const packet = computed(() => state.value?.lastPacket)
     <section class="panel wheel-config-panel">
       <PanelTitle title="数据源与压缩配置" />
       <form @submit.prevent="act('start')">
+        <div v-if="settings.sourceMode === 'REPLAY'" class="wheel-capture-tools">
+          <input ref="captureInput" class="capture-file-input" type="file" accept=".jsonl,.ndjson,.pcap,.pcapng" aria-label="上传抓包文件" :disabled="active || busy" @change="chooseCapture" />
+          <button class="ui-button" type="button" :disabled="active || busy" @click="captureInput?.click()">{{ uploading ? '正在上传校验…' : '上传抓包' }}</button>
+          <span v-if="selectedCapture" class="capture-summary" data-testid="capture-summary">{{ selectedCapture.format }} · {{ selectedCapture.frames }} 帧 · {{ ((settings.timing === 'CAPTURE_TIME' ? selectedCapture.durationMs : selectedCapture.fixed30DurationMs) / 1000).toFixed(2) }} s<span v-if="!selectedCapture.hasCaptureTime"> · 无抓包时间戳</span></span>
+        </div>
+        <div v-if="uploadMessage" class="capture-upload-success" role="status">{{ uploadMessage }}</div>
         <div class="wheel-config-grid">
           <label>数据源<select v-model="settings.sourceMode" :disabled="active" aria-label="数据源模式"><option value="REPLAY">抓包回放</option><option value="LIVE_UDP">实物 UDP</option></select></label>
           <template v-if="settings.sourceMode === 'REPLAY'">
-            <label>抓包来源<select v-model="settings.capture" :disabled="active" aria-label="抓包来源"><option>JSONL</option><option>PCAP</option></select></label>
-            <label>源时序<select v-model="settings.timing" :disabled="active" aria-label="源数据时序"><option value="FIXED30">30 Hz</option><option value="CAPTURE_TIME">原始时序</option></select></label>
+            <label>抓包文件<select v-model="settings.capture" :disabled="active || busy" aria-label="抓包来源"><option v-for="capture in captureFiles" :key="capture.id" :value="capture.id">{{ capture.name }}</option></select></label>
+            <label>源时序<select v-model="settings.timing" :disabled="active" aria-label="源数据时序"><option value="FIXED30">30 Hz</option><option value="CAPTURE_TIME" :disabled="!selectedCapture?.hasCaptureTime">原始时序</option></select></label>
           </template>
           <template v-else>
             <label>监听 IPv4<input v-model="settings.listenHost" :disabled="active" aria-label="本机监听IPv4" /></label>

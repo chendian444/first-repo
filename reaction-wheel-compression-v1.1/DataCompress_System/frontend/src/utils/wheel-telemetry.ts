@@ -1,3 +1,8 @@
+export interface WheelCaptureFile {
+  id: string; name: string; format: string; bytes: number; frames: number; durationMs: number
+  fixed30DurationMs: number; importedAt: number; builtin: boolean; skippedPackets: number
+  hasCaptureTime: boolean; sha256: string
+}
 export interface WheelConfig {
   algorithm: string; level: number; capture: string; timing: string; loop: boolean
   externalEnabled: boolean; udpHost: string; udpPort: number; sourceMode: string
@@ -5,7 +10,7 @@ export interface WheelConfig {
 }
 export interface WheelFrame {
   ordinal: number; loopIndex: number; captureUnixMs: number | null
-  receivedUnixMs?: number; origin?: string; status: Record<string, number | string | boolean>
+  receivedUnixMs?: number; replayElapsedMs?: number; origin?: string; status: Record<string, number | string | boolean>
 }
 export interface WheelPacket {
   packetSeq: number; algorithm: string; level: number; sampleCount: number
@@ -25,7 +30,7 @@ export interface WheelState {
   compressMs: number; lastIntervalMs: number; bufferedFrames: number; latest: WheelFrame | null
   lastPacket: WheelPacket | null; history: WheelFrame[]; packetHistory: WheelPacket[]
   inputPort: number; receivePort: number; transferTaskId: string; inflightWindows: number
-  senderRecording: WheelRecording; receiverRecording: WheelRecording
+  senderRecording: WheelRecording; receiverRecording: WheelRecording; sourceCapture?: WheelCaptureFile | null
 }
 export const wheelFields = [
   { key: 'type', name: '报文类型', unit: '' },
@@ -76,5 +81,5 @@ export function phaseLabel(phase?: string) {
   return ({ IDLE: '准备就绪', RUNNING: '传输中', DRAINING: '处理尾窗', STOPPING: '停止中', STOPPED: '已停止', COMPLETED: '已完成', COMPLETED_WITH_GAPS: '存在缺口', FAILED: '传输失败', LISTENING: '监听中', RECEIVING: '接收中', STALE: '数据陈旧' } as Record<string, string>)[phase || 'IDLE'] || phase
 }
 export function frameLabels(frames: WheelFrame[]) {
-  return frames.map(frame => (frame.origin === 'REPLAY' ? frame.ordinal / 30 : Number(frame.status.up_ms) / 1000).toFixed(1) + 's')
+  return frames.map(frame => (frame.origin === 'REPLAY' ? (frame.replayElapsedMs === undefined ? frame.ordinal / 30 : frame.replayElapsedMs / 1000) : Number(frame.status.up_ms) / 1000).toFixed(1) + 's')
 }

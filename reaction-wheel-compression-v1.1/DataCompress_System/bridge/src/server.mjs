@@ -4228,7 +4228,8 @@ async function proxyToBackend(request, response, bridge, url) {
   delete headers.connection
   delete headers['content-length']
   const hasBody = !['GET', 'HEAD'].includes(request.method)
-  const body = hasBody ? await readRequestBody(request, bridge.options.uploadLimitBytes + MULTIPART_OVERHEAD_BYTES) : undefined
+  const bodyLimit = url.pathname === '/api/wheel/replay/captures' ? 64 * 1024 * 1024 + 1024 * 1024 : bridge.options.uploadLimitBytes + MULTIPART_OVERHEAD_BYTES
+  const body = hasBody ? await readRequestBody(request, bodyLimit) : undefined
   const backendResponse = await fetch(`${bridge.options.backendUrl}${url.pathname}${url.search}`, {
     method: request.method,
     headers,

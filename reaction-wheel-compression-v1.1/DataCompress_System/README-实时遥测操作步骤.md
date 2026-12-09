@@ -1,4 +1,4 @@
-# 数据压缩传输系统 · 动量轮统一链路 v2.3 操作步骤
+# 数据压缩传输系统 · 动量轮统一链路 v2.4 操作步骤
 
 本版保留原 Java/Vue 系统和左侧四个页面，把动量轮的一秒数据窗放进原 `TransferTaskService` 优先级队列，由原传输工作线程调用数据识别、压缩性能画像、策略选择、算法实现和接收校验。传输监控、策略分析、效果展示使用同一个 STREAM 任务 ID。
 
@@ -8,7 +8,7 @@
 
 ## 1. 两台电脑分别启动
 
-下载 `data-compress-wheel-unified-v2.3.zip`，在发送端和接收端电脑分别完整解压，例如 `D:\Wheel-v2.3\DataCompress_System`。不要在 ZIP 里直接运行。正常使用只需要 **Java 17+、Node.js 18.17+**（推荐 Java 17/21、Node.js 22），不需要 Python、Flask、Maven。
+下载 `data-compress-wheel-unified-v2.4.zip`，在发送端和接收端电脑分别完整解压，例如 `D:\Wheel-v2.4\DataCompress_System`。不要在 ZIP 里直接运行。正常使用只需要 **Java 17+、Node.js 18.17+**（推荐 Java 17/21、Node.js 22），不需要 Python、Flask、Maven。
 
 **先关闭旧版发送端和接收端的启动窗口，再运行新目录内的BAT，避免浏览器仍访问旧服务。**
 
@@ -36,7 +36,7 @@ New-NetFirewallRule -DisplayName "Wheel telemetry UDP 19031" -Direction Inbound 
 ### 再启动发送端电脑
 
 1. 双击 **start-system.bat**，打开 **http://127.0.0.1:18080/wheel**。
-2. 在动量轮遥测页面选择“抓包回放”，抓包 JSONL、时序固定 30Hz；暂不勾选循环。
+2. 在动量轮遥测页面选择“抓包回放”，点击“上传抓包”选择自己的JSONL/NDJSON/PCAP/PCAPNG文件。校验成功后自动选中该文件，显示帧数与时长；也可在“抓包文件”下拉框选择已上传文件或内置示例。时序选择30 Hz，暂不勾选循环。
 3. 选择策略模式：
    - **手动**：指定 DEFLATE/GZIP/BZIP2/LZMA/NONE 和等级。
    - **自动**：对当前一秒窗测量候选算法的压缩大小、压缩/解压耗时，再由原策略服务结合预测和反馈选择。
@@ -93,9 +93,35 @@ tail -n 20 -f runtime/logs/sender/backend.log
 
 点“下载离线结果”可获得上述文件的 ZIP。运行中下载是当时已写入内容的快照；停止并排空后下载才是完整结果。“历史离线结果”可在页面刷新或进程重启后下载已有会话。目录不会自动删除，请预留磁盘并自行归档。文件按完整记录刷新到操作系统，未承诺断电级 fsync 持久性。
 
-本次随包实录包含 **4546 帧**。固定 30Hz 回放约 151.5 秒，完整验证得到 **152 个一秒窗口**；开始/结束边界和调度会影响尾窗样本数，不能要求每包恰好 30 帧。30Hz→1Hz 指组窗发送频率，所有样本保留，不是降采样，也不表示字节一定压缩 30 倍。
+内置示例实录包含 **4546 帧**，新上传文件按自身帧数回放，不再固定使用该实录。固定 30Hz 回放约 151.5 秒，完整验证得到 **152 个一秒窗口**；开始/结束边界和调度会影响尾窗样本数，不能要求每包恰好 30 帧。30Hz→1Hz 指组窗发送频率，所有样本保留，不是降采样，也不表示字节一定压缩 30 倍。
 
-## 3. v2.3页面操作
+## 3. v2.4页面操作
+
+### 上传和切换自己的抓包
+
+1. 如果当前正在传输，先点“停止传输”，等待“已停止”。
+2. 选择数据源“抓包回放”，点击“上传抓包”，在本地文件选择器中选新文件。
+3. 等待“已导入 文件名 · N 帧”。文件会自动进入“抓包文件”下拉框并被选中；不会覆盖同名旧文件。
+4. 选择30 Hz或原始时序，再选择算法/等级、接收端IPv4和UDP端口，点击“开始传输”。新文件仍经过原优先级队列、策略服务、压缩、UDP、接收端校验和离线落盘。
+5. 在接收端 `http://127.0.0.1:18090/wheel-receiver` 核对恢复样本与固定遥测包，在发送端三个分析页查看同一任务。
+
+上传发生在发送端页面，接收端无需上传同一份文件。单文件最多 **64 MiB、100000条遥测帧**，不再限制为150秒。上传失败会提示行号或包号，不替换当前选择；运行中不允许上传或更换源文件。文件名相同的两次导入按不同ID保存。
+
+| 输入文件 | 格式要求 | 时序 |
+|---|---|---|
+| `.jsonl` / `.ndjson` | UTF-8，一行一条21字段 `type: "status"` JSON；或控制台原始记录 `{t_ms,payload,len,hex}`，其中payload是status JSON字符串 | 有完整毫秒时间戳可选原始时序；纯status逐行文件使用30 Hz |
+| `.pcap` | 经典PCAP，大小端与微秒/纳秒时间戳均可；提取IPv4 UDP中的status JSON | 两种时序均可 |
+| `.pcapng` | Wireshark常见PCAPNG，按接口时间分辨率解析IPv4 UDP中的status JSON | 有完整时间戳时两种均可 |
+
+遥测字段沿用原21字段：`type,seq,up_ms,age_ms,valid,gx,gy,gz,ax,ay,m1,m2,m3,iq1,iq2,iq3,pid1,pid2,pid3,rcx,rcy`。不自动把其他设备协议或CSV列转换成该协议。JSONL包含的hex/len若存在，必须与payload一致；无效帧标志仍如实保留，不编造数据。
+
+网络抓包支持Ethernet（含VLAN）、Raw IPv4、Linux cooked及loopback链路，过滤非遥测网络流量。暂不重组IP分片、不解密加密流量、不解析IPv6遥测或截断包。原始抓包时间戳必须非递减；纯status文件不把设备up_ms冒充抓包时刻。
+
+上传文件及索引保存在 **`DataCompress_System/runtime/wheel-captures/`**，重启后文件列表和已应用的抓包选择保留。不要只拷贝JAR来迁移；迁移到新版本时，关闭服务后将旧目录的`runtime/wheel-captures`复制到新目录同一位置。不要把这里的原始抓包和`runtime/wheel-recordings`中的离线结果混为一处。旧版没有该文件夹时直接使用上传功能。
+
+API：`POST /api/wheel/replay/captures`，multipart字段名`file`；`GET /api/wheel/replay/options`的`captureFiles`返回文件ID、名称、帧数、字节数、原始时长、30 Hz时长、过滤数量和SHA-256；配置中的`capture`填该ID。旧API值`JSONL`/`PCAP`继续代表内置示例。
+
+### 页面布局与地址
 
 - 遥测页面按“配置→指标→完整21行遥测表→分组曲线→打印→历史结果”纵向排列。打印和历史不再位于参数表右侧，避免两列高度不一致产生大片空白。
 - 历史结果独立分页，每页最多5条，列表区高度固定；打印只展示最后十行，区域高度也固定。历史增加不会继续撑高页面，磁盘仍保留完整采样和日志。
@@ -243,4 +269,4 @@ SSH网页隧道不转发UDP。独立接收进程在VirtualBox NAT后时，需要
 
 源码构建：backend中 `mvn test package`，frontend中 `npm ci`、`npm run build`；bridge运行依赖使用 `npm ci --omit=dev`。打包工具 `tools/package-release.py` 使用 Python3.10+。原始PCAP与JSONL在 `backend/src/main/resources/wheel-capture`。
 
-v2.3修订验证见 `replay-tests/evidence/v2.3/验证报告.md`；原完整链路验证见 `replay-tests/evidence/统一链路验证报告.md`，包括两独立Java进程、完整4546帧、五种手动算法与自动策略、三个分析页面同任务、双端CSV/JSONL逐字段校验、独立接收页面及离线下载。Windows BAT、真实两台电脑网络和动量轮实物仍需现场验证，不用本机软件测试替代。
+v2.4抓包上传与重启验证见 `replay-tests/evidence/v2.4/验证报告.md`；v2.3修订验证见 `replay-tests/evidence/v2.3/验证报告.md`；原完整链路验证见 `replay-tests/evidence/统一链路验证报告.md`，包括两独立Java进程、完整4546帧、五种手动算法与自动策略、三个分析页面同任务、双端CSV/JSONL逐字段校验、独立接收页面及离线下载。Windows BAT、真实两台电脑网络和动量轮实物仍需现场验证，不用本机软件测试替代。

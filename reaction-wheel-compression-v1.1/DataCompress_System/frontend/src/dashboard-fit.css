@@ -215,3 +215,9 @@ html:has(.fixed-dashboard), body:has(.fixed-dashboard) { height: 100%; overflow:
  .fixed-dashboard .effect-analysis-shell .delay-table td,
  .fixed-dashboard .effect-analysis-shell .delay-table td:first-child { height: auto; min-height: 0; padding: 4px 6px; font-size: 10.5px; line-height: 1.25; }
 }
+
+/* Capture import uses the same controls and page rhythm as the telemetry form. */
+.wheel-capture-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 18px 0; }
+.capture-file-input { display: none; }
+.capture-summary { color: #526783; font-size: 13px; font-variant-numeric: tabular-nums; }
+.capture-upload-success { margin: 12px 18px 0; padding: 10px 12px; border: 1px solid #bce8d4; border-radius: 6px; color: #087e56; background: #f1fcf7; font-size: 13px; overflow-wrap: anywhere; }

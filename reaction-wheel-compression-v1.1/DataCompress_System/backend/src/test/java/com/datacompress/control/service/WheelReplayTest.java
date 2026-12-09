@@ -5,10 +5,11 @@ import com.fasterxml.jackson.databind.node.*;
 import org.junit.jupiter.api.Test;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
-@org.springframework.boot.test.context.SpringBootTest(properties={"wheel.replay.input-port=0","wheel.replay.receive-port=0","app.history.dir=target/test-history","wheel.recording.dir=target/test-recordings"})
+@org.springframework.boot.test.context.SpringBootTest(properties={"wheel.replay.input-port=0","wheel.replay.receive-port=0","app.history.dir=target/test-history","wheel.recording.dir=target/test-recordings","wheel.capture.dir=target/test-captures"})
 class WheelReplayTest {
     @org.springframework.beans.factory.annotation.Autowired TransferTaskService transfers;
     @org.springframework.beans.factory.annotation.Autowired WheelRecordingService recordings;
+    @org.springframework.beans.factory.annotation.Autowired WheelCaptureStore captures;
     final ObjectMapper mapper=new ObjectMapper();
     final AlgorithmRegistry registry=new AlgorithmRegistry(List.of(new DeflateAlgorithm(),new GzipAlgorithm(),new Bzip2Algorithm(),new LzmaAlgorithm(),new NoneAlgorithm()));
     final WheelReplayCodec codec=new WheelReplayCodec(mapper,registry);
@@ -37,7 +38,7 @@ class WheelReplayTest {
         ((ObjectNode)first.get("status")).remove("gx");assertThrows(IllegalArgumentException.class,()->WheelCapture.validate(first.get("status")));
     }
     @Test void actualUdpPacingLiveLevelChangeAndStop()throws Exception{
-        var service=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1");service.open();
+        var service=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1",captures);service.open();
         try{
             service.configure(new WheelReplayService.Config("DEFLATE",6,"JSONL","FIXED30",false,false,"127.0.0.1",19031,"REPLAY","0.0.0.0",8008));
             service.start();Thread.sleep(2200);var first=service.status();assertTrue((long)first.get("decodedFrames")>=30);assertTrue((long)first.get("packetsReceived")>=1);
@@ -48,7 +49,7 @@ class WheelReplayTest {
     }
     @Test void nativeStatusUdpUsesSameCompressionAndHonorsValidity()throws Exception{
         int port;try(var free=new java.net.DatagramSocket(0)){port=free.getLocalPort();}
-        var service=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1");service.open();
+        var service=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1",captures);service.open();
         try(var tx=new java.net.DatagramSocket()){
             service.configure(new WheelReplayService.Config("BZIP2",3,"JSONL","FIXED30",false,false,"127.0.0.1",19031,"LIVE_UDP","127.0.0.1",port));
             service.start();var rows=WheelCapture.load(mapper,"JSONL");
@@ -64,8 +65,8 @@ class WheelReplayTest {
     }
 
     @Test void automaticSharedStrategyRemoteAckAndOfflineRecords()throws Exception{
-        var remote=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"receiver","127.0.0.1");remote.open();
-        var sender=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1");sender.open();
+        var remote=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"receiver","127.0.0.1",captures);remote.open();
+        var sender=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1",captures);sender.open();
         try{
             int port=(int)remote.status().get("receivePort");
             sender.configure(new WheelReplayService.Config("DEFLATE",6,"JSONL","FIXED30",false,true,"127.0.0.1",port,"REPLAY","0.0.0.0",8008,"AUTO"));
@@ -88,9 +89,9 @@ class WheelReplayTest {
     }
 
     @Test void defaultsUseIndependentReceiverAndTargetCanChangeWhileRunning()throws Exception{
-        var a=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"receiver","127.0.0.1");a.open();
-        var b=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"receiver","127.0.0.1");b.open();
-        var sender=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1");sender.open();
+        var a=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"receiver","127.0.0.1",captures);a.open();
+        var b=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"receiver","127.0.0.1",captures);b.open();
+        var sender=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1",captures);sender.open();
         try{
             assertTrue(((WheelReplayService.Config)sender.status().get("config")).externalEnabled());
             int pa=(int)a.status().get("receivePort"),pb=(int)b.status().get("receivePort");
@@ -102,6 +103,28 @@ class WheelReplayTest {
             assertTrue((long)b.status().get("rawBytes")>0);assertTrue((long)b.status().get("udpBytes")>0);
             sender.stop();Thread.sleep(1100);assertEquals((long)sender.status().get("decodedFrames"),(long)a.status().get("decodedFrames")+(long)b.status().get("decodedFrames"));
         }finally{sender.close();a.close();b.close();}
+    }
+
+    @Test void uploadedCaptureUsesRealUdpAndCannotBeReplacedDuringReplay(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory)throws Exception{
+        var store=new WheelCaptureStore(mapper,directory.toString());
+        var remote=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"receiver","127.0.0.1",store);remote.open();
+        var sender=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1",store);sender.open();
+        byte[] input;try(var in=getClass().getResourceAsStream("/capture-upload/native-status.ndjson")){input=in.readAllBytes();}
+        try{
+            var entry=sender.uploadCapture("new-capture.ndjson",input);assertEquals(90,entry.frames());
+            int port=(int)remote.status().get("receivePort");
+            sender.configure(new WheelReplayService.Config("GZIP",3,entry.id(),"CAPTURE_TIME",false,true,"127.0.0.1",port,"REPLAY","0.0.0.0",8008));
+            assertThrows(IllegalArgumentException.class,sender::start);
+            sender.configure(new WheelReplayService.Config("GZIP",3,entry.id(),"FIXED30",false,true,"127.0.0.1",port,"REPLAY","0.0.0.0",8008));
+            sender.start();assertThrows(IllegalArgumentException.class,()->sender.uploadCapture("replacement.ndjson",input));
+            long until=System.nanoTime()+6000000000L;
+            while(!"COMPLETED".equals(sender.status().get("phase")) && System.nanoTime()<until)Thread.sleep(100);
+            assertEquals("COMPLETED",sender.status().get("phase"));assertEquals(90L,remote.status().get("decodedFrames"));
+            @SuppressWarnings("unchecked") var frames=(List<JsonNode>)remote.status().get("history");
+            assertEquals(1000000,frames.get(0).path("status").path("seq").asInt());assertEquals(1000089,frames.get(89).path("status").path("seq").asInt());
+            assertEquals(entry.id(),frames.get(0).path("captureId").asText());assertTrue(frames.get(0).path("captureUnixMs").isNull());
+            assertEquals(90,((WheelCaptureStore.Entry)sender.status().get("sourceCapture")).frames());
+        }finally{sender.close();remote.close();}
     }
 
 }

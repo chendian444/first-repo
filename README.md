@@ -1,9 +1,10 @@
-## 原数据压缩传输系统 · 动量轮统一链路 v2.3
+## 原数据压缩传输系统 · 动量轮统一链路 v2.4
 
-2026-11-30：动量轮一秒窗口进入原传输优先级队列、画像与策略服务，三个分析页面使用同一个任务。新增自动离线CSV/JSONL/压缩记录、最近十行打印、默认独立UDP回环、完整21行参数表和6组曲线；历史独立分页，三个分析页整屏显示，接收地址可运行中修改。保留实物UDP和抓包替代入口，接收端校验落盘后返回SHA-256确认。
+2026-12-09：新增网页上传JSONL/NDJSON/PCAP/PCAPNG抓包、文件选择与重启保留；动量轮一秒窗口进入原传输优先级队列、画像与策略服务，三个分析页面使用同一个任务。新增自动离线CSV/JSONL/压缩记录、最近十行打印、默认独立UDP回环、完整21行参数表和6组曲线；历史独立分页，三个分析页整屏显示，接收地址可运行中修改。保留实物UDP和抓包替代入口，接收端校验落盘后返回SHA-256确认。
 
-- [v2.3完整系统下载](deliverables/data-compress-wheel-unified-v2.3.zip)
+- [v2.4完整系统下载](deliverables/data-compress-wheel-unified-v2.4.zip)
 - [Windows / Rocky整体操作步骤](reaction-wheel-compression-v1.1/DataCompress_System/README-实时遥测操作步骤.md)
+- [v2.4抓包上传验证](reaction-wheel-compression-v1.1/DataCompress_System/replay-tests/evidence/v2.4/验证报告.md)
 - [v2.3页面与回环修订验证](reaction-wheel-compression-v1.1/DataCompress_System/replay-tests/evidence/v2.3/验证报告.md)
 - [统一链路与离线输出验证](reaction-wheel-compression-v1.1/DataCompress_System/replay-tests/evidence/统一链路验证报告.md)
 
