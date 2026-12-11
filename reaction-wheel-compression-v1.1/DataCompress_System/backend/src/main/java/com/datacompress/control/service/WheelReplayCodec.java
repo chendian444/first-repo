@@ -59,7 +59,12 @@ public final class WheelReplayCodec {
         JsonNode body=mapper.readTree(raw),frames=body.path("frames");
         if(!"cubli.tm.window.v2".equals(body.path("schema").asText()) || !body.path("runId").equals(p.path("runId")) || !frames.isArray() || frames.size()>256 || frames.size()!=p.path("sampleCount").asInt(-1))throw new IllegalArgumentException("窗口结构不符");
         List<JsonNode> out=new ArrayList<>();
-        for(JsonNode frame:frames){WheelCapture.validate(frame.path("status"));if(!frame.path("ordinal").isIntegralNumber() || !frame.path("loopIndex").isIntegralNumber())throw new IllegalArgumentException("缺少源编号");out.add(frame);}
+        for(JsonNode frame:frames){
+            WheelCapture.validate(frame.path("status"));
+            if(frame.has("statusSchema") && !WheelCapture.statusSchema(frame.path("status")).equals(frame.path("statusSchema").asText()))throw new IllegalArgumentException("遥测字段布局标记不符");
+            if(frame.has("rawStatusJson") && (!frame.get("rawStatusJson").isTextual() || !WheelCapture.readStatus(mapper,frame.get("rawStatusJson").asText().getBytes(java.nio.charset.StandardCharsets.UTF_8)).equals(frame.get("status"))))throw new IllegalArgumentException("原始遥测JSON与解析字段不一致");
+            if(!frame.path("ordinal").isIntegralNumber() || !frame.path("loopIndex").isIntegralNumber())throw new IllegalArgumentException("缺少源编号");out.add(frame);
+        }
         return new Decoded(p,List.copyOf(out),raw,(System.nanoTime()-d0)/1e6);
     }
 }

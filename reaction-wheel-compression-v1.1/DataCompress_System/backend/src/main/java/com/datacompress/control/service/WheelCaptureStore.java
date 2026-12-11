@@ -12,7 +12,7 @@ import java.util.*;
 @Service
 public class WheelCaptureStore {
     public record Entry(String id,String name,String format,long bytes,int frames,long durationMs,long fixed30DurationMs,
-                        long importedAt,boolean builtin,int skippedPackets,boolean hasCaptureTime,String sha256) {}
+                        long importedAt,boolean builtin,int skippedPackets,boolean hasCaptureTime,String sha256,String statusSchema) {}
     private final ObjectMapper mapper;
     private final Path root;
     private final Map<String,Entry> entries=new LinkedHashMap<>();
@@ -42,7 +42,7 @@ public class WheelCaptureStore {
             try(InputStream in=WheelCapture.class.getResourceAsStream("/wheel-capture/capture."+id.toLowerCase(Locale.ROOT))){
                 if(in==null)throw new IOException("缺少内置抓包");byte[] bytes=in.readAllBytes();
                 WheelCapture.Parsed parsed=WheelCapture.parse(mapper,id,bytes);
-                entries.put(id,entry(id,"内置示例 · "+id,id,bytes,parsed,true));
+                entries.put(id,entry(id,"内置旧版示例 · "+id,id,bytes,parsed,true));
             }
         }
         return entries.get(id);
@@ -84,7 +84,7 @@ public class WheelCaptureStore {
         try{Files.writeString(temporary,id+"\n");Files.move(temporary,root.resolve("selected.txt"),StandardCopyOption.REPLACE_EXISTING);}finally{Files.deleteIfExists(temporary);}
     }
     private Entry entry(String id,String name,String format,byte[] bytes,WheelCapture.Parsed parsed,boolean builtin){
-        var rows=parsed.rows();return new Entry(id,name,format,bytes.length,rows.size(),parsed.hasCaptureTime()?rows.get(rows.size()-1).captureMs()-rows.get(0).captureMs():0,Math.round(rows.size()*1000.0/30),builtin?0:System.currentTimeMillis(),builtin,parsed.skippedPackets(),parsed.hasCaptureTime(),sha256(bytes));
+        var rows=parsed.rows();return new Entry(id,name,format,bytes.length,rows.size(),parsed.hasCaptureTime()?rows.get(rows.size()-1).captureMs()-rows.get(0).captureMs():0,Math.round(rows.size()*1000.0/30),builtin?0:System.currentTimeMillis(),builtin,parsed.skippedPackets(),parsed.hasCaptureTime(),sha256(bytes),WheelCapture.statusSchema(rows.get(0).status()));
     }
     private static String sha256(byte[] bytes){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));}catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
 }

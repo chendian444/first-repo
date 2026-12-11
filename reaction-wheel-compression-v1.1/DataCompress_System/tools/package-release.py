@@ -2,7 +2,7 @@
 import argparse,hashlib,json,zipfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,default=ROOT.parents[1]/'deliverables/data-compress-wheel-unified-v2.4.zip');a=p.parse_args()
+p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,default=ROOT.parents[1]/'deliverables/data-compress-wheel-unified-v2.6.zip');a=p.parse_args()
 jar=ROOT/'backend/target/data-compress-control-system-v5-5.0.0.jar'
 if not jar.exists() or not (ROOT/'frontend/dist/index.html').exists():raise SystemExit('Build backend JAR and frontend dist first')
 paths={}
@@ -22,7 +22,7 @@ with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) a
   if f.is_symlink():raise SystemExit('Unexpected symlink '+name)
   data=f.read_bytes()
   if name.endswith(('.bat','.ps1')):data=data.replace(b'\r\n',b'\n').replace(b'\n',b'\r\n')
-  info=zipfile.ZipInfo('DataCompress_System/'+name,(2026,12,9,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=(0o100755 if name.endswith('.sh') else 0o100644)<<16
+  info=zipfile.ZipInfo('DataCompress_System/'+name,(2026,12,11,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=(0o100755 if name.endswith('.sh') else 0o100644)<<16
   archive.writestr(info,data);manifest[name]=hashlib.sha256(data).hexdigest()
  archive.writestr('DataCompress_System/RELEASE-SHA256.json',json.dumps(manifest,sort_keys=True,indent=2))
 with zipfile.ZipFile(out) as z:

@@ -1,0 +1,76 @@
+{
+  "inputSha256": "35dcdf27438a50d4744f6cf42331ad63841b9f1a98de810c0e0495b315fe6ab8",
+  "inputBytes": 2327584,
+  "unmodifiedStoredFile": true,
+  "originalInputStillUnmodified": true,
+  "captureId": "upload:da482531-caa1-488d-978f-932980d97da6",
+  "fromExtractedRelease": true,
+  "fullCapture": {
+    "runId": "bc363879-12e5-495d-85c8-0c8fc48c9a8b",
+    "sourceFrames": 2453,
+    "receiverFrames": 2453,
+    "windows": 82,
+    "all21FieldsExact": true,
+    "rawStatusTextExact": true,
+    "threeDashboardTaskIdsMatch": true,
+    "offlineAudit": {
+      "originalSha256": "35dcdf27438a50d4744f6cf42331ad63841b9f1a98de810c0e0495b315fe6ab8",
+      "offlineCSVRowsEach": 2453,
+      "all21OriginalFieldsExact": true,
+      "allRawPayloadTextsExact": true,
+      "nativeCSVColumnsAndValuesExact": true,
+      "compressedWindowsCRCAndSHA256Passed": true,
+      "checks": [
+        {
+          "role": "sender",
+          "rows": 2453,
+          "verifiedCompressedWindows": 82
+        },
+        {
+          "role": "receiver",
+          "rows": 2453,
+          "verifiedCompressedWindows": 82
+        }
+      ]
+    }
+  },
+  "closedPort": {
+    "runId": "1aeb0328-7956-46e6-8f55-da35e29f2fd3",
+    "failed": true,
+    "confirmedFrames": 0,
+    "message": "UDP目标 127.0.0.1:19039 不可达。请先启动接收端并确认UDP监听端口；本机双端测试使用127.0.0.1:19031。"
+  },
+  "nativeUdp": {
+    "runId": "cd6c1a2e-9560-4ea3-8a70-6aaf5a0bd008",
+    "sourceFrames": 90,
+    "receiverFrames": 90,
+    "rawStatusTextExact": true,
+    "all21FieldsExact": true,
+    "offlineAudit": {
+      "originalSha256": "35dcdf27438a50d4744f6cf42331ad63841b9f1a98de810c0e0495b315fe6ab8",
+      "offlineCSVRowsEach": 90,
+      "all21OriginalFieldsExact": true,
+      "allRawPayloadTextsExact": true,
+      "nativeCSVColumnsAndValuesExact": true,
+      "compressedWindowsCRCAndSHA256Passed": true,
+      "checks": [
+        {
+          "role": "sender",
+          "rows": 90,
+          "verifiedCompressedWindows": 4
+        },
+        {
+          "role": "receiver",
+          "rows": 90,
+          "verifiedCompressedWindows": 4
+        }
+      ]
+    }
+  },
+  "legacyCompatible": {
+    "sourceFrames": 40,
+    "receiverFrames": 40,
+    "plots": 6
+  },
+  "browserErrors": []
+}

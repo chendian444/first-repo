@@ -11,7 +11,7 @@ export async function wheelApi<T>(path: string, method = 'GET', body?: unknown):
   return data
 }
 export function useWheelReplay(receiverOnly = false) {
-  const settings = ref<WheelConfig>({ algorithm: 'DEFLATE', level: 6, capture: 'JSONL', timing: 'FIXED30', loop: false, externalEnabled: true, udpHost: '127.0.0.1', udpPort: 19031, sourceMode: 'REPLAY', listenHost: '0.0.0.0', listenPort: 8008, strategyMode: 'MANUAL' })
+  const settings = ref<WheelConfig>({ algorithm: 'DEFLATE', level: 6, capture: 'JSONL', timing: 'FIXED30', loop: false, externalEnabled: true, udpHost: '127.0.0.1', udpPort: 19031, sourceMode: 'REPLAY', listenHost: '0.0.0.0', listenPort: 9010, strategyMode: 'MANUAL' })
   const state = ref<WheelState | null>(null), algorithms = ref<Algorithm[]>([]), connectionError = ref(''), actionError = ref(''), busy = ref(false)
   const captureFiles = ref<WheelCaptureFile[]>([]), uploadMessage = ref(''), uploading = ref(false)
   const selectedCapture = computed(() => captureFiles.value.find(c => c.id === settings.value.capture))

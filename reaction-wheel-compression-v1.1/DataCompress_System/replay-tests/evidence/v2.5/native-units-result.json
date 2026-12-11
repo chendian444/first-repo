@@ -1,0 +1,13 @@
+{
+  "runId": "c35de8af-0fff-4077-934e-c8e4afdf08ad",
+  "fromCurrentExtractedRelease": true,
+  "originalSliceStart": 762,
+  "frames": 90,
+  "speedUnit": "rpm",
+  "allThreeDisplayedSpeedsEqualOriginalValues": true,
+  "noAdditionalDivideBySix": true,
+  "trimLabel": "内部偏置",
+  "trimUnitUnspecified": true,
+  "all21FieldsAndRawTextExact": true,
+  "browserErrors": []
+}

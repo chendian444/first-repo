@@ -25,10 +25,10 @@ public class WheelReplayService {
     private final ExecutorService io=Executors.newCachedThreadPool(r->{Thread t=new Thread(r,"wheel-replay-io");t.setDaemon(true);return t;});
     private final ScheduledExecutorService clock=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"wheel-replay-1hz");t.setDaemon(true);return t;});
     private DatagramSocket ingress,receiver,liveSocket;private volatile boolean closing;
-    private String liveSource="";private long liveBoot,lastLiveSeq=-1,lastLiveUp;
+    private String liveSchema="";private String liveSource="";private long liveBoot,lastLiveSeq=-1,lastLiveUp;
     private final WheelCaptureStore captures;
     private WheelCaptureStore.Entry sourceCapture;
-    private Config desired=new Config("DEFLATE",6,"JSONL","FIXED30",false,true,"127.0.0.1",19031,"REPLAY","0.0.0.0",8008);
+    private Config desired=new Config("DEFLATE",6,"JSONL","FIXED30",false,true,"127.0.0.1",19031,"REPLAY","0.0.0.0",9010);
     private volatile String run="";private String phase="IDLE",error="";
     private final List<JsonNode> pending=new ArrayList<>();private final Deque<JsonNode> history=new ArrayDeque<>(),packetHistory=new ArrayDeque<>();
     private final Set<Long> inputIds=new LinkedHashSet<>(),packetIds=new LinkedHashSet<>();
@@ -69,7 +69,7 @@ public class WheelReplayService {
     public synchronized WheelCaptureStore.Entry uploadCapture(String name,byte[] bytes)throws java.io.IOException {
         if(runtimeRole.equals("receiver"))throw new IllegalArgumentException("请在发送端上传抓包文件");
         if(active())throw new IllegalArgumentException("请先停止当前传输，再上传抓包");
-        var entry=captures.upload(name,bytes);captures.select(entry.id());desired=withCapture(desired,entry.id());if(!entry.hasCaptureTime())desired=new Config(desired.algorithm(),desired.level(),desired.capture(),"FIXED30",desired.loop(),desired.externalEnabled(),desired.udpHost(),desired.udpPort(),desired.sourceMode(),desired.listenHost(),desired.listenPort(),desired.strategyMode());return entry;
+        var entry=captures.upload(name,bytes);captures.select(entry.id());desired=withCapture(desired,entry.id());error="";if(phase.equals("FAILED"))phase="IDLE";if(!entry.hasCaptureTime())desired=new Config(desired.algorithm(),desired.level(),desired.capture(),"FIXED30",desired.loop(),desired.externalEnabled(),desired.udpHost(),desired.udpPort(),desired.sourceMode(),desired.listenHost(),desired.listenPort(),desired.strategyMode());return entry;
     }
     public synchronized Map<String,Object> start() throws Exception {
         if(runtimeRole.equals("receiver"))throw new IllegalArgumentException("接收端不启动数据源，请在发送端启动");
@@ -80,12 +80,13 @@ public class WheelReplayService {
             if(desired.timing().equals("CAPTURE_TIME") && !parsed.hasCaptureTime())throw new IllegalArgumentException("该文件没有完整抓包时间戳，请选择30 Hz时序");
             rows=parsed.rows();sourceCapture=captures.describe(desired.capture());
         }else sourceCapture=null;
-        if(desired.sourceMode().equals("LIVE_UDP"))liveSocket=new DatagramSocket(new InetSocketAddress(desired.listenHost(),desired.listenPort()));
+        if(desired.sourceMode().equals("LIVE_UDP"))try{liveSocket=new DatagramSocket(new InetSocketAddress(desired.listenHost(),desired.listenPort()));}
+        catch(BindException occupied){throw new IllegalArgumentException("在线UDP监听端口 "+desired.listenPort()+" 已被占用。原测控终端通常监听8008，请使用单向镜像到9010，或为本系统配置独占端口。",occupied);}
         if(tick!=null)tick.cancel(false);
         run=UUID.randomUUID().toString();String id=run;transfers.openRealtimeSession(id,desired.sourceMode(),"udp://"+(desired.sourceMode().equals("LIVE_UDP")?desired.listenHost()+":"+desired.listenPort():"127.0.0.1:"+ingress.getLocalPort()),(desired.externalEnabled()?desired.udpHost()+":"+desired.udpPort():"127.0.0.1:"+receiver.getLocalPort()));recordings.begin("sender",id);phase="RUNNING";error="";pending.clear();history.clear();packetHistory.clear();inputIds.clear();packetIds.clear();latest=null;lastPacket=null;
         sourceSent=inputAccepted=decodedFrames=packetsSent=packetsReceived=sourceBytes=rawBytes=compressedBytes=udpBytes=externalSent=errors=sourceDuplicates=packetSeq=0;
         compressMs=lastIntervalMs=0;lastRxNanos=0;latestAt=lastPacketAt=0;lastPacketOrdinal=-1;
-        inflight=0;sourceFinished=false;stopRequested=false;liveSource="";liveBoot=0;lastLiveSeq=-1;startedMs=windowStart=System.currentTimeMillis();Config sourceConfig=desired;List<WheelCapture.Row> data=rows;
+        inflight=0;sourceFinished=false;stopRequested=false;liveSchema="";liveSource="";liveBoot=0;lastLiveSeq=-1;startedMs=windowStart=System.currentTimeMillis();Config sourceConfig=desired;List<WheelCapture.Row> data=rows;
         nextFlushNanos=System.nanoTime()+1000000000L;
         tick=clock.schedule(()->flush(id),1,TimeUnit.SECONDS);
         DatagramSocket live=liveSocket;WheelCaptureStore.Entry captureSnapshot=sourceCapture;
@@ -104,9 +105,10 @@ public class WheelReplayService {
                 synchronized(this){if(!id.equals(run) || stopRequested)continue;sourceSent++;}
                 try{
                     if(packet.getLength()>8192)throw new IllegalArgumentException("实物UDP超过8192字节");
-                    JsonNode status=mapper.readTree(Arrays.copyOf(bytes,packet.getLength()));WheelCapture.validate(status);
+                    byte[] original=Arrays.copyOf(bytes,packet.getLength());JsonNode status=WheelCapture.readStatus(mapper,original);
                     synchronized(this){
                         if(!id.equals(run) || stopRequested)continue;
+                        String schema=WheelCapture.statusSchema(status);if(liveSchema.isEmpty())liveSchema=schema;else if(!liveSchema.equals(schema))throw new IllegalArgumentException("当前实物会话的status字段布局变化，请停止并重新开始");
                         String source=packet.getAddress().getHostAddress();
                         if(liveSource.isEmpty())liveSource=source;
                         if(!source.equals(liveSource))throw new IllegalArgumentException("当前会话已锁定单一来源IP "+liveSource);
@@ -118,7 +120,7 @@ public class WheelReplayService {
                         if(pending.size()>=256)throw new IllegalArgumentException("一秒输入超过256帧");
                         seen.put(key,status);if(seen.size()>2048)seen.remove(seen.keySet().iterator().next());
                         ObjectNode f=mapper.createObjectNode().put("schema","cubli.replay.source.v2").put("runId",id).put("ordinal",ordinal++).put("loopIndex",liveBoot).put("origin","LIVE_UDP").put("sourceEndpoint",source+":"+packet.getPort()).put("receivedUnixMs",System.currentTimeMillis());
-                        f.putNull("captureUnixMs");f.set("status",status);pending.add(f);inputAccepted++;sourceBytes+=packet.getLength();recordings.source(id,f);
+                        f.put("statusSchema",schema).put("rawStatusJson",new String(original,StandardCharsets.UTF_8));f.putNull("captureUnixMs");f.set("status",status);pending.add(f);inputAccepted++;sourceBytes+=packet.getLength();recordings.source(id,f);
                     }
                 }catch(Exception e){synchronized(this){if(id.equals(run))fail(e);}}
             }
@@ -138,6 +140,7 @@ public class WheelReplayService {
                     ObjectNode frame=mapper.createObjectNode().put("schema","cubli.replay.source.v2").put("runId",id).put("origin","REPLAY").put("ordinal",ordinal++).put("loopIndex",loop)
                         .put("replayElapsedMs",c.timing().equals("FIXED30")?Math.round((ordinal-1)*1000.0/30):loop*(rows.get(rows.size()-1).captureMs()-rows.get(0).captureMs()+33)+row.captureMs()-rows.get(0).captureMs())
                         .put("captureIndex",index).put("captureId",c.capture()).put("captureName",capture.name());
+                    frame.put("statusSchema",WheelCapture.statusSchema(row.status())).put("rawStatusJson",row.rawStatusJson());
                     if(capture.hasCaptureTime())frame.put("captureUnixMs",row.captureMs());else frame.putNull("captureUnixMs");frame.set("status",row.status());
                     byte[] bytes=mapper.writeValueAsBytes(frame);tx.send(new DatagramPacket(bytes,bytes.length,InetAddress.getLoopbackAddress(),ingress.getLocalPort()));
                     synchronized(this){if(id.equals(run)){sourceSent++;sourceBytes+=mapper.writeValueAsBytes(row.status()).length;}}
@@ -220,7 +223,8 @@ public class WheelReplayService {
             if(c.externalEnabled())acceptPacket(codec.decode(wire),wire,true);
             // The original copy is trusted only after the receiving machine confirms its SHA-256.
             return new RealtimeTransport.Receipt(raw.clone(),Math.max(.001,elapsed-dms),dms,wire.length,interval);
-        }
+        }catch(PortUnreachableException e){throw new WheelLinkException("UDP目标 "+target.getHostAddress()+":"+port+" 不可达。请先启动接收端并确认UDP监听端口；本机双端测试使用127.0.0.1:19031。",e);}
+        catch(SocketTimeoutException e){throw new WheelLinkException("等待 "+target.getHostAddress()+":"+port+" 的UDP校验确认超时。请检查接收端、目标IP/UDP端口及防火墙；网页端口18090不用于遥测UDP。",e);}
     }
     private static String sha256(byte[] raw)throws Exception{return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(raw));}
     private void receiveOutput(){
@@ -254,7 +258,7 @@ public class WheelReplayService {
         if(seq>lastPacketOrdinal){lastPacketOrdinal=seq;lastPacket=envelope;lastPacketAt=System.currentTimeMillis();}
         if(runtimeRole.equals("receiver") && envelope.path("endOfStream").asBoolean())phase=lastPacketOrdinal+1==packetsReceived?"COMPLETED":"COMPLETED_WITH_GAPS";
     }
-    private void fail(Exception e){errors++;error=e.getClass().getSimpleName()+": "+e.getMessage();}
+    private void fail(Exception e){errors++;error=WheelLinkException.describe(e);}
     public synchronized Map<String,Object> status(){
         Map<String,Object> s=new LinkedHashMap<>();long now=System.currentTimeMillis();if(runtimeRole.equals("receiver") && phase.equals("RECEIVING") && lastPacketAt>0 && now-lastPacketAt>3000)phase="STALE";
         s.put("runtimeRole",runtimeRole);s.put("transferTaskId",run);s.put("inflightWindows",inflight);s.put("receiptMode",desired.externalEnabled()?"REMOTE_UDP_SHA256_ACK":"LOCAL_UDP_SHA256_ACK");s.put("senderRecording",runtimeRole.equals("sender")?recordings.status("sender",run):Map.of());s.put("receiverRecording",recordings.status("receiver",run));s.put("phase",phase);s.put("runId",run);s.put("origin",desired.sourceMode());s.put("liveSource",liveSource);s.put("config",desired);s.put("sourceSent",sourceSent);s.put("inputAccepted",inputAccepted);s.put("decodedFrames",decodedFrames);

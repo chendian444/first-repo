@@ -19,7 +19,8 @@ const packet = computed(() => state.value?.lastPacket)
 <template>
   <section class="wheel-dashboard replay-panel">
     <div class="telemetry-page-heading"><h1>动量轮遥测</h1><span class="telemetry-state" :class="{ online: state?.online }">{{ phaseLabel(state?.phase) }}</span></div>
-    <div v-if="error || state?.phase === 'FAILED'" class="toast-message error" role="alert">{{ error || state?.error }}</div>
+    <div v-if="error" class="toast-message error" role="alert">{{ error }}</div>
+    <div v-if="state?.phase === 'FAILED'" class="toast-message error" role="alert">传输失败：{{ state.error }}</div>
     <section class="panel wheel-config-panel">
       <PanelTitle title="数据源与压缩配置" />
       <form @submit.prevent="act('start')">
@@ -30,7 +31,7 @@ const packet = computed(() => state.value?.lastPacket)
         </div>
         <div v-if="uploadMessage" class="capture-upload-success" role="status">{{ uploadMessage }}</div>
         <div class="wheel-config-grid">
-          <label>数据源<select v-model="settings.sourceMode" :disabled="active" aria-label="数据源模式"><option value="REPLAY">抓包回放</option><option value="LIVE_UDP">实物 UDP</option></select></label>
+          <label>数据源<select v-model="settings.sourceMode" :disabled="active" aria-label="数据源模式"><option value="REPLAY">抓包回放</option><option value="LIVE_UDP">在线采集 UDP</option></select></label>
           <template v-if="settings.sourceMode === 'REPLAY'">
             <label>抓包文件<select v-model="settings.capture" :disabled="active || busy" aria-label="抓包来源"><option v-for="capture in captureFiles" :key="capture.id" :value="capture.id">{{ capture.name }}</option></select></label>
             <label>源时序<select v-model="settings.timing" :disabled="active" aria-label="源数据时序"><option value="FIXED30">30 Hz</option><option value="CAPTURE_TIME" :disabled="!selectedCapture?.hasCaptureTime">原始时序</option></select></label>
@@ -60,8 +61,8 @@ const packet = computed(() => state.value?.lastPacket)
       <article><span>恢复样本</span><b>{{ state?.decodedFrames ?? 0 }}</b></article>
     </div>
     <section class="panel wheel-session-panel wheel-session-inline"><dl><div><dt>当前任务</dt><dd>{{ state?.senderRecording?.name || '—' }}</dd></div><div><dt>接收目标</dt><dd>{{ state?.lastPacket?.destinationHost ? `${state.lastPacket.destinationHost}:${state.lastPacket.destinationPort}` : `${settings.udpHost}:${settings.udpPort}` }}</dd></div><div><dt>处理中窗口</dt><dd>{{ state?.inflightWindows ?? 0 }}</dd></div><div><dt>最近压缩</dt><dd>{{ (state?.compressMs ?? 0).toFixed(2) }} ms</dd></div></dl></section>
-    <WheelTelemetryTable :frame="state?.latest" :packet-sequence="packet?.packetSeq" />
-    <WheelSignalGrid :frames="state?.history ?? []" />
+    <WheelTelemetryTable :frame="state?.latest" :packet-sequence="packet?.packetSeq" :schema="settings.sourceMode === 'LIVE_UDP' ? state?.latest?.statusSchema || 'cubli.status.final21' : selectedCapture?.statusSchema" />
+    <WheelSignalGrid :frames="state?.history ?? []" :schema="settings.sourceMode === 'LIVE_UDP' ? state?.latest?.statusSchema || 'cubli.status.final21' : selectedCapture?.statusSchema" />
     <div class="wheel-record-grid">
       <WheelRecordPanel title="发送端离线输出与实时打印" role="sender" :recording="state?.senderRecording" />
       <WheelRecordPanel v-if="state?.config.externalEnabled === false" title="本机回环接收记录" role="receiver" :recording="state?.receiverRecording" />

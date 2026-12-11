@@ -626,7 +626,7 @@ public class TransferTaskService {
             task.state = TaskState.FAILED;
             task.completedAt = System.currentTimeMillis();
             task.integrityPassed = false;
-            task.message = error.getClass().getSimpleName() + ": " + error.getMessage();
+            task.message = task.realtimeState == null ? error.getClass().getSimpleName() + ": " + error.getMessage() : WheelLinkException.describe(error);
             alarms.raise(AlarmLevel.MAJOR, AlarmType.TRANSFER_FAILED,
                     "TRANSFER", task.id, task.message,
                     task.retryCount >= maxRetries ? "检查链路并人工补传" : "重新加入传输队列");

@@ -1,0 +1,19 @@
+{
+  "realUdpFinalProtocol": true,
+  "checks": [
+    {
+      "width": 1280,
+      "documentOverflow": false,
+      "tableOverflow": false,
+      "rows": 21,
+      "columns": 6
+    },
+    {
+      "width": 1600,
+      "documentOverflow": false,
+      "tableOverflow": false,
+      "rows": 21,
+      "columns": 6
+    }
+  ]
+}

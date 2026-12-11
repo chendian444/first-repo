@@ -127,4 +127,27 @@ class WheelReplayTest {
         }finally{sender.close();remote.close();}
     }
 
+    @Test void nativeDeviceUdpKeepsRawNewSchemaAndNoLegacyAliases(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory)throws Exception{
+        var store=new WheelCaptureStore(mapper,directory.toString());var receiver=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"receiver","127.0.0.1",store);receiver.open();
+        var sender=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1",store);sender.open();
+        int port;try(var free=new java.net.DatagramSocket(0)){port=free.getLocalPort();}
+        List<WheelCapture.Row> rows;try(var in=getClass().getResourceAsStream("/native21/cubli_raw_20261208_234037.jsonl")){rows=WheelCapture.parse(mapper,"JSONL",in.readAllBytes()).rows();}
+        try(var tx=new java.net.DatagramSocket()){
+            sender.configure(new WheelReplayService.Config("GZIP",3,"JSONL","FIXED30",false,true,"127.0.0.1",(int)receiver.status().get("receivePort"),"LIVE_UDP","127.0.0.1",port));sender.start();
+            for(int i=0;i<60;i++){byte[] original=rows.get(i).rawStatusJson().getBytes(java.nio.charset.StandardCharsets.UTF_8);tx.send(new java.net.DatagramPacket(original,original.length,java.net.InetAddress.getLoopbackAddress(),port));Thread.sleep(10);}
+            Thread.sleep(400);sender.stop();long deadline=System.nanoTime()+5000000000L;while(!"STOPPED".equals(sender.status().get("phase")) && System.nanoTime()<deadline)Thread.sleep(50);
+            assertEquals("STOPPED",sender.status().get("phase"));assertEquals(60L,receiver.status().get("decodedFrames"));
+            @SuppressWarnings("unchecked") var received=(List<JsonNode>)receiver.status().get("history");
+            for(int i=0;i<60;i++){assertEquals(rows.get(i).status(),received.get(i).get("status"));assertEquals(rows.get(i).rawStatusJson(),received.get(i).get("rawStatusJson").asText());}
+        }finally{sender.close();receiver.close();}
+    }
+    @Test void closedUdpPortFailsWithReadableTargetAndNoFakeReceipt(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory)throws Exception{
+        var store=new WheelCaptureStore(mapper,directory.toString());var sender=new WheelReplayService(mapper,registry,0,0,transfers,recordings,"sender","127.0.0.1",store);sender.open();int port;try(var free=new java.net.DatagramSocket(0)){port=free.getLocalPort();}
+        try{
+            sender.configure(new WheelReplayService.Config("DEFLATE",6,"JSONL","FIXED30",false,true,"127.0.0.1",port,"REPLAY","0.0.0.0",8008));sender.start();long deadline=System.nanoTime()+10000000000L;while(!"FAILED".equals(sender.status().get("phase")) && System.nanoTime()<deadline)Thread.sleep(100);
+            var state=sender.status();assertEquals("FAILED",state.get("phase"));assertEquals(0L,state.get("decodedFrames"));assertEquals(0L,state.get("packetsReceived"));String error=(String)state.get("error");assertTrue(error.contains("127.0.0.1:"+port));assertFalse(error.contains("IllegalStateException"));
+            try(var in=getClass().getResourceAsStream("/capture-upload/native-status.ndjson")){sender.uploadCapture("next.ndjson",in.readAllBytes());}assertEquals("IDLE",sender.status().get("phase"));assertEquals("",sender.status().get("error"));
+        }finally{sender.close();}
+    }
+
 }

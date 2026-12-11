@@ -1,0 +1,138 @@
+{
+  "inputSha256": "42b430a0b80307e8e80bbc76bda70aedc2defb032a03dd5c233bfef13385889f",
+  "inputBytes": 2831961,
+  "storedCaptureByteIdentical": true,
+  "fromExtractedPackage": true,
+  "captureId": "upload:fa8a9284-bf48-4504-804b-f873aea0ce2f",
+  "fullReplay": {
+    "runId": "55ab0190-c57c-439a-a650-91b36c9af923",
+    "sourceFrames": 2952,
+    "receiverFrames": 2952,
+    "windows": 99,
+    "allThreeDashboardsUseSameTask": true,
+    "offlineAudit": {
+      "originalSha256": "42b430a0b80307e8e80bbc76bda70aedc2defb032a03dd5c233bfef13385889f",
+      "offlineCSVRowsEach": 2952,
+      "all21OriginalFieldsExact": true,
+      "allRawPayloadTextsExact": true,
+      "nativeCSVColumnsAndValuesExact": true,
+      "compressedWindowsCRCAndSHA256Passed": true,
+      "checks": [
+        {
+          "role": "sender",
+          "rows": 2952,
+          "verifiedCompressedWindows": 99
+        },
+        {
+          "role": "receiver",
+          "rows": 2952,
+          "verifiedCompressedWindows": 99
+        }
+      ]
+    }
+  },
+  "csvReference": {
+    "rows": 667,
+    "all16SignalsAndCountersMatchJsonl": true
+  },
+  "directLive": {
+    "runId": "4675d217-fdd8-4f25-8c4f-142ea918a1ee",
+    "frames": 90,
+    "sourceStartIndex": 449,
+    "algorithm": "GZIP",
+    "level": 3,
+    "originalTextExact": true,
+    "offlineAudit": {
+      "originalSha256": "42b430a0b80307e8e80bbc76bda70aedc2defb032a03dd5c233bfef13385889f",
+      "offlineCSVRowsEach": 90,
+      "all21OriginalFieldsExact": true,
+      "allRawPayloadTextsExact": true,
+      "nativeCSVColumnsAndValuesExact": true,
+      "compressedWindowsCRCAndSHA256Passed": true,
+      "checks": [
+        {
+          "role": "sender",
+          "rows": 90,
+          "verifiedCompressedWindows": 4
+        },
+        {
+          "role": "receiver",
+          "rows": 90,
+          "verifiedCompressedWindows": 4
+        }
+      ]
+    }
+  },
+  "mirroredLive": {
+    "runId": "84133c49-877b-46a0-a45e-34fb78da13e8",
+    "frames": 90,
+    "originalTerminalFrames": 90,
+    "algorithm": "BZIP2",
+    "level": 3,
+    "bothTargetsByteIdentical": true,
+    "offlineAudit": {
+      "originalSha256": "42b430a0b80307e8e80bbc76bda70aedc2defb032a03dd5c233bfef13385889f",
+      "offlineCSVRowsEach": 90,
+      "all21OriginalFieldsExact": true,
+      "allRawPayloadTextsExact": true,
+      "nativeCSVColumnsAndValuesExact": true,
+      "compressedWindowsCRCAndSHA256Passed": true,
+      "checks": [
+        {
+          "role": "sender",
+          "rows": 90,
+          "verifiedCompressedWindows": 4
+        },
+        {
+          "role": "receiver",
+          "rows": 90,
+          "verifiedCompressedWindows": 4
+        }
+      ]
+    }
+  },
+  "commandBoundaries": {
+    "runId": "406dca92-c9fb-4de9-a22e-6e037c9ffcad",
+    "codes": [
+      -127,
+      -63.5,
+      0,
+      64,
+      128
+    ],
+    "degrees": [
+      [
+        -6.5,
+        -180,
+        -6.5
+      ],
+      [
+        -3.25,
+        -90,
+        -3.25
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        3.25,
+        90,
+        3.25
+      ],
+      [
+        6.5,
+        180,
+        6.5
+      ]
+    ],
+    "synthetic": true,
+    "outOfRangeRetainedWithoutClamping": true,
+    "bothCsvExportsMatchAllEndpointsAndInvalidCode": true
+  },
+  "legacy": {
+    "frames": 40
+  },
+  "browserErrors": []
+}

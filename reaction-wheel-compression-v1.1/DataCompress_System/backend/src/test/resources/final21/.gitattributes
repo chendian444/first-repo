@@ -1,0 +1,3 @@
+# Preserve the user's recording bytes and line endings.
+*.jsonl -text -diff
+*.csv -text -diff

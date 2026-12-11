@@ -1,0 +1,2 @@
+# Preserve the uploaded capture byte for byte, including its original CRLF endings.
+*.jsonl -text -diff
