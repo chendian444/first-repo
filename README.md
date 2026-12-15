@@ -10,6 +10,8 @@
 git clone --depth 1 --single-branch --branch runnable-clean https://github.com/chendian444/first-repo.git wheel-runtime
 ```
 
+Linux Docker / VirtualBox NAT 部署见 [DOCKER.md](DOCKER.md)，可通过 `docker compose up -d --build --wait` 同时启动发送端和接收端。
+
 ## 直接运行（Windows）
 
 安装 Java 17/21 和 Node.js 22 LTS，确保 `java -version`、`node --version` 正常。完整解压后运行，不需要安装 Python、Maven、Linux 或执行编译。

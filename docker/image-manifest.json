@@ -1,0 +1,37 @@
+{
+  "image": "wheel-system:2.6",
+  "imageId": "sha256:3c0147aa0741369edd87ba2529c3eb8338a6f1ed9cbd1c25d71b969425980511",
+  "platform": "linux/amd64",
+  "imageBytes": 410803556,
+  "exportFile": "wheel-system-2.6-linux-amd64.tar.gz",
+  "exportBytes": 178474961,
+  "exportSha256": "9d87077e229ca349d66ac024effa1dca6dc6cbeb023fafbf96eb5eb5fe27a449",
+  "verifiedAtUtc": "2026-12-15T08:20:16.411547+00:00",
+  "baseImages": {
+    "node:22-bookworm-slim": "sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070",
+    "eclipse-temurin:17-jre-jammy": "sha256:fd8fcfc0a08450cb9989b780d5c2d4e62d10d94bb7a0624e41d5431dc09fbaf9"
+  },
+  "runtime": {
+    "node": "22.24.0",
+    "java": "17.0.21.1",
+    "user": "node (uid 1000)"
+  },
+  "verification": {
+    "dockerNetworkDriver": "bridge",
+    "hostNetworking": false,
+    "publishedWebRoutesPassed": 6,
+    "publishedRawUdpFramesRestored": 60,
+    "uploadedReplayFramesRestored": 60,
+    "publishedCompressedUdpSha256Receipt": true,
+    "crossBridgeLiveFramesRestored": 60,
+    "crossBridgeReplayFramesRestored": 60,
+    "captureAndRecordingsPersistAfterContainerRecreation": true,
+    "exportArchiveDockerLoadPassed": true,
+    "physicalDeviceTested": false,
+    "virtualBoxPortForwardingTested": false
+  },
+  "notes": [
+    "The image contains application code and production dependencies only; no captures or runtime records.",
+    "VirtualBox NAT requires the separate host-to-guest forwarding rules in DOCKER.md."
+  ]
+}

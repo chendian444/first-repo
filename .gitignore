@@ -12,3 +12,5 @@ __pycache__/
 *.pyc
 .tooling/
 .DS_Store
+*.tar
+*.tar.gz

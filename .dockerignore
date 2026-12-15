@@ -1,0 +1,17 @@
+.git
+**/.git
+backend
+frontend/node_modules
+frontend/src
+frontend/public
+bridge/test
+bridge/node_modules/**/.github
+bridge/node_modules/**/examples
+runtime/*
+!runtime/wheel-replay-system.jar
+**/*.log
+**/*.pid
+**/__pycache__
+*.zip
+*.tar
+*.tar.gz

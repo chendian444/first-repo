@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import dgram from 'node:dgram'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const sender = 'http://127.0.0.1:18080'
-const receiver = 'http://127.0.0.1:18090'
+const sender = process.env.WHEEL_SMOKE_SENDER_URL || 'http://127.0.0.1:18080'
+const receiver = process.env.WHEEL_SMOKE_RECEIVER_URL || 'http://127.0.0.1:18090'
 async function api(path, { base = sender, method = 'GET', body } = {}) {
   const form = body instanceof FormData
   const response = await fetch(base + path, {
@@ -72,14 +72,17 @@ try {
     console.log('PASS clean startup: no bundled captures, selections or recordings')
   }
   // Live mode must work before any file has been uploaded.
-  const config = { ...initial.config, sourceMode: 'LIVE_UDP', listenHost: '127.0.0.1', listenPort: 9010,
-    algorithm: 'GZIP', level: 3, externalEnabled: true, udpHost: '127.0.0.1', udpPort: 19031 }
+  const config = { ...initial.config, sourceMode: 'LIVE_UDP', listenHost: '0.0.0.0', listenPort: 9010,
+    algorithm: 'GZIP', level: 3, externalEnabled: true,
+    udpHost: process.env.WHEEL_SMOKE_TARGET_HOST || '127.0.0.1',
+    udpPort: Number(process.env.WHEEL_SMOKE_TARGET_PORT || 19031) }
   await api(route + 'config', { method: 'PUT', body: config })
   await api(route + 'start', { method: 'POST', body: {} })
   const socket = dgram.createSocket('udp4')
   try {
     for (const sample of raw) {
-      await new Promise((resolve, reject) => socket.send(sample, 9010, '127.0.0.1', error => error ? reject(error) : resolve()))
+      await new Promise((resolve, reject) => socket.send(sample, Number(process.env.WHEEL_SMOKE_INPUT_PORT || 9010),
+        process.env.WHEEL_SMOKE_INPUT_HOST || '127.0.0.1', error => error ? reject(error) : resolve()))
       await delay(1000 / 30)
     }
   } finally { socket.close() }

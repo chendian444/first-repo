@@ -1,0 +1,30 @@
+name: wheel-system
+services:
+  wheel:
+    image: wheel-system:2.6
+    build:
+      context: .
+    restart: unless-stopped
+    stop_grace_period: 25s
+    environment:
+      WHEEL_ROLE: all
+      WHEEL_JAVA_MAX_HEAP: ${WHEEL_JAVA_MAX_HEAP:-768m}
+    ports:
+      - "${WHEEL_BIND_IP:-0.0.0.0}:18080:18080/tcp"
+      - "${WHEEL_BIND_IP:-0.0.0.0}:18090:18090/tcp"
+      - "${WHEEL_BIND_IP:-0.0.0.0}:9010:9010/udp"
+      - "${WHEEL_BIND_IP:-0.0.0.0}:19031:19031/udp"
+    volumes:
+      - wheel-data:/data
+    networks:
+      - wheel-nat
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+networks:
+  wheel-nat:
+    driver: bridge
+volumes:
+  wheel-data:
