@@ -1,0 +1,8 @@
+* text=auto
+*.bat -text whitespace=cr-at-eol
+*.ps1 text eol=crlf
+*.sh text eol=lf
+*.png binary
+*.pcap binary
+
+bridge/node_modules/** -whitespace
