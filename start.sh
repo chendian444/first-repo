@@ -22,7 +22,7 @@ if [[ ${1:-} != --load-only ]]; then
 fi
 cat "${parts[@]}" | docker load
 if [[ ${1:-} == --load-only ]]; then exit 0; fi
-docker compose up -d --no-build --wait --wait-timeout 120
+docker compose up -d --no-build --wait --wait-timeout 420
 docker compose ps
 echo '发送端 http://127.0.0.1:18080/wheel'
 echo '接收端 http://127.0.0.1:18090/wheel-receiver'
