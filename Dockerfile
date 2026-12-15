@@ -21,6 +21,6 @@ COPY --chown=node:node bridge/node_modules ./bridge/node_modules
 COPY --chown=node:node docker/*.mjs ./docker/
 USER node
 EXPOSE 18080/tcp 18090/tcp 9010/udp 19031/udp
-HEALTHCHECK --interval=15s --timeout=8s --start-period=60s --retries=3 \
+HEALTHCHECK --interval=15s --timeout=8s --start-period=360s --retries=3 \
   CMD ["node", "docker/healthcheck.mjs"]
 ENTRYPOINT ["node", "docker/entrypoint.mjs"]

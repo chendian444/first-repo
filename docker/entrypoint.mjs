@@ -31,12 +31,26 @@ function start(command, args, options) {
   })
   return child
 }
-async function waitReady(port, child) {
-  for (let attempt = 0; attempt < 160; attempt++) {
+async function waitReady(port, child, seconds) {
+  const started = performance.now()
+  const deadline = started + seconds * 1000
+  let lastError, nextReport = started + 15000
+  while (performance.now() < deadline) {
     if (stopping || child.exitCode !== null || child.signalCode !== null) throw Error('Service exited during startup')
-    try { await ready(port); return } catch { await delay(250) }
+    try {
+      await ready(port)
+      console.log('Ready on port %d after %ds', port, Math.ceil((performance.now() - started) / 1000))
+      return
+    } catch (error) {
+      lastError = error
+      if (performance.now() >= nextReport) {
+        console.log('Waiting for port %d (%ds of %ds): %s', port, Math.floor((performance.now() - started) / 1000), seconds, error.message)
+        nextReport = performance.now() + 15000
+      }
+      await delay(500)
+    }
   }
-  throw Error(`Service startup timed out on ${port}`)
+  throw Error(`Service startup timed out on ${port} after ${seconds}s: ${lastError?.message}`)
 }
 
 try {
@@ -55,7 +69,7 @@ try {
       `--wheel.capture.dir=${directory}/captures`, `--app.history.dir=${directory}/history`,
       `--wheel.recording.dir=${data}/wheel-recordings`
     ], { cwd: '/app/backend' })
-    await waitReady(ports.api, backend)
+    await waitReady(ports.api, backend, 150)
     const bridge = start('node', ['src/server.mjs'], {
       cwd: '/app/bridge', env: { ...process.env,
         BRIDGE_HOST: '0.0.0.0', BRIDGE_PORT: String(ports.ui), BACKEND_URL: `http://127.0.0.1:${ports.api}`,
@@ -63,7 +77,7 @@ try {
         UPLOADS_DIR: `${directory}/uploads`, RECEIVED_DIR: `${directory}/received`
       }
     })
-    await waitReady(ports.ui, bridge)
+    await waitReady(ports.ui, bridge, 30)
     console.log(`Ready ${role}: http://0.0.0.0:${ports.ui}/${role === 'receiver' ? 'wheel-receiver' : 'wheel'}`)
   }
   console.log('Wheel stack ready. Application records are stored in ' + data)
